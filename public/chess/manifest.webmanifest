@@ -1,0 +1,18 @@
+{
+  "name": "Tốt: học cờ vua mỗi ngày",
+  "short_name": "Tốt",
+  "description": "Học cờ vua từ cơ bản đến nâng cao, với nhiệm vụ hàng ngày và chuỗi ngày học.",
+  "lang": "vi",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050c08",
+  "theme_color": "#050c08",
+  "categories": ["education", "games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -783,6 +783,10 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
   if (cl && typeof cl.use === 'function') {
     ['room', 'sample'].forEach(n => Promise.resolve().then(() => cl.use(n)).then(v => { CAP[n] = v || null; }, () => { CAP[n] = null; }).then(() => { if (!OV && route() === 'play') render(); }));
   } else { CAP.room = null; CAP.sample = null; }
+  // Bản chạy độc lập (GitHub Pages): đăng ký service worker để cài được và chạy offline. Trong Claude thì bỏ qua.
+  if (!cl && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  }
   try { if (cl && cl.hot && cl.hot.snapshot) cl.hot.snapshot(() => ({ state })); } catch (e) { /* không có hot reload */ }
   if (cl && cl.hot && cl.hot.ready) cl.hot.ready(start); else start((cl && cl.hot && cl.hot.data) || {});
 })();
