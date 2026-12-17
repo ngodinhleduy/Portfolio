@@ -126,6 +126,33 @@
       requestAnimationFrame(f);
     })(t0);
   }
+  /* Animation nước đi: bàn cờ được vẽ lại ngay ở thế mới, rồi quân vừa đi trượt từ ô cũ về ô mới. */
+  const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let ANIM = null;
+  function queueAnim(m) {
+    if (REDUCED || !m) return;
+    const list = [[m.from, m.to]], rank = m.from[1];
+    if (m.flags.includes('k')) list.push(['h' + rank, 'f' + rank]); // nhập thành: Xe cũng trượt
+    else if (m.flags.includes('q')) list.push(['a' + rank, 'd' + rank]);
+    ANIM = { list, cap: !!m.captured, chk: /[+#]/.test(m.san) };
+  }
+  function runAnim() {
+    const a = ANIM; ANIM = null;
+    const root = a && $('#pl-body .board'); if (!root) return;
+    a.list.forEach(([from, to], i) => {
+      const A = root.querySelector(`[data-sq="${from}"]`), B = root.querySelector(`[data-sq="${to}"]`), pc = B && B.querySelector('.pc');
+      if (!A || !pc || !pc.animate) return;
+      const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();
+      B.style.zIndex = '3';
+      const slide = pc.animate([
+        { transform: `translate(${ra.left - rb.left}px,${ra.top - rb.top}px) scale(1.08)` },
+        { transform: 'translate(0,0) scale(1)' }
+      ], { duration: 210, easing: 'cubic-bezier(.25,.75,.25,1)' });
+      slide.onfinish = slide.oncancel = () => { B.style.zIndex = ''; };
+      if (i === 0 && a.cap) B.animate([{ boxShadow: 'inset 0 0 0 5px rgba(240,112,90,.95)' }, { boxShadow: 'inset 0 0 0 0 rgba(240,112,90,0)' }], { duration: 420, delay: 150, easing: 'ease-out' });
+    });
+    if (a.chk) { const k = root.querySelector('.sq.chk .pc'); if (k && k.animate) k.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }], { duration: 260, delay: 200 }); }
+  }
   let toastT = null;
   function toast(msg) {
     let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
@@ -203,6 +230,7 @@
     if (OV === 'game') leaveGame();
     if (R && R.timer) clearInterval(R.timer);
     OV = null; P = null; S = null; R = null; G = null;
+    body(''); // gỡ nội dung để video đang phát dừng hẳn
     $('#player').hidden = true; document.body.classList.remove('lock'); render();
     if (fromPop !== true) { try { if (history.state && history.state.ov) history.back(); } catch (e) { /* bỏ qua */ } }
   }
@@ -253,7 +281,7 @@
     else if (st.t === 'move' && S.tries > 0 && !S.busy) b = `<button class="btn alt" data-act="hint">Xem gợi ý</button>`;
     const help = !fb && !S.done ? `<p class="help">${st.t === 'move' ? 'Chạm vào quân, rồi chạm vào ô muốn đi.' : st.t === 'targets' ? 'Chạm để chọn ô, chạm lần nữa để bỏ chọn.' : st.t === 'find' ? `Ô ${S.k + 1} trên ${st.seq.length}` : 'Chọn một đáp án.'}</p>` : '';
     foot(fb + help + b);
-    S.shake = false;
+    S.shake = false; runAnim();
   }
   function finishStep(t, d) { S.done = true; S.busy = false; S.fb = { k: 'good', t, d }; sfx('good'); paintStep(); }
   function judge(st, mv) {
@@ -276,7 +304,7 @@
       S.fb = { k: 'bad', t: 'Chưa đúng', d: j.stale ? 'Nước này làm đối phương hết nước đi mà không bị chiếu: ván cờ hòa. Thử nước khác.' : (st.wrong || 'Nước đi hợp lệ, nhưng chưa phải nước cần tìm. Thử lại nhé.') };
       paintStep(); return;
     }
-    const m = g.move(mv); S.last = [m.from, m.to]; S.ply++; S.user++; S.fb = null; moveSound(m, g);
+    const m = g.move(mv); S.last = [m.from, m.to]; S.ply++; S.user++; S.fb = null; moveSound(m, g); queueAnim(m);
     const more = st.mate ? !g.in_checkmate() : S.ply < st.line.length;
     if (!more) { finishStep('Chính xác', st.ok); return; }
     S.busy = true; paintStep();
@@ -284,7 +312,7 @@
     setTimeout(() => {
       if (S !== ref) return;
       const r = st.mate ? g.moves({ verbose: true })[0] : toMv(st.line[S.ply]);
-      const rm = g.move(r); S.last = [rm.from, rm.to]; S.ply++; S.busy = false; moveSound(rm, g);
+      const rm = g.move(r); S.last = [rm.from, rm.to]; S.ply++; S.busy = false; moveSound(rm, g); queueAnim(rm);
       S.fb = { k: 'info', t: `${sideName(rm.color)} đáp ${viSan(rm.san)}`, d: 'Tìm nước tiếp theo.' };
       paintStep();
     }, 700);
@@ -394,7 +422,7 @@
     i = Math.max(0, Math.min(R.mv.length, i)); const g = new Chess(); let m = null;
     for (let k = 0; k < i; k++) m = g.move(R.mv[k]);
     R.g = g; R.i = i; R.last = m ? [m.from, m.to] : null;
-    if (m && !quiet) { if (g.in_checkmate()) sfx('win'); else moveSound(m, g); }
+    if (m && !quiet) { if (g.in_checkmate()) sfx('win'); else moveSound(m, g); queueAnim(m); }
     if (i >= R.mv.length && R.timer) { clearInterval(R.timer); R.timer = null; }
     paintReplay();
   }
@@ -412,6 +440,7 @@
       <a class="link" href="${esc(vid ? safeUrl(vid.url) : 'https://www.youtube.com/results?search_query=' + encodeURIComponent(c.query))}" target="_blank" rel="noopener noreferrer">${vid ? 'Xem video bình luận trên YouTube' : 'Tìm video bình luận ván này trên YouTube'} ${ic('chev')}</a>`);
     foot(`<div class="btns"><button class="btn alt" data-act="prev" ${R.i ? '' : 'disabled'} aria-label="Lùi một nước">${ic('back')}</button><button class="btn alt" data-act="auto">${R.timer ? 'Dừng' : 'Tự chạy'}</button><button class="btn" data-act="fwd" ${R.i >= n ? 'disabled' : ''}>Tiếp ${ic('chev')}</button></div>`);
     const on = $('#mvlist .on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+    runAnim();
   }
   function replayClick(d) {
     if (d.act === 'prev') replayGo(R.i - 1, true);
@@ -466,6 +495,7 @@
       ? `<div class="btns">${G.mode !== 'online' ? `<button class="btn" data-act="rematch">Ván mới</button>` : ''}<button class="btn alt" data-act="close">Thoát</button></div>`
       : `<div class="btns"><button class="btn alt" data-act="undo" ${canUndo ? '' : 'disabled'}>Đi lại</button><button class="btn alt" data-act="resign" ${hist.length ? '' : 'disabled'}>${ic('flag')} ${G.mode === 'local' ? 'Kết thúc' : 'Đầu hàng'}</button></div>`);
     const on = $('#mvlist .on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+    runAnim();
   }
   function endGame(winner, txt) {
     G.over = { winner, txt }; G.think = false;
@@ -486,7 +516,7 @@
   }
   function gameMove(mv, auto) {
     const m = G.g.move(mv); if (!m) return false;
-    G.sel = null; G.dots = []; G.promo = null; G.last = [m.from, m.to]; moveSound(m, G.g); checkOver();
+    G.sel = null; G.dots = []; G.promo = null; G.last = [m.from, m.to]; moveSound(m, G.g); queueAnim(m); checkOver();
     if (G.mode === 'online') publish();
     paintGame();
     if (!G.over && !auto && (G.mode === 'cpu' || G.mode === 'ai')) cpuTurn();
@@ -565,7 +595,7 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
     if (o && !G.over) {
       const theirs = String(o.presence.m || '').split(' ').filter(u => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(u)), mine = uciHist();
       if (theirs.length > mine.length && mine.every((u, i) => u === theirs[i])) {
-        for (const u of theirs.slice(mine.length)) { const m = G.g.move(toMv(u)); if (!m) break; G.last = [m.from, m.to]; moveSound(m, G.g); changed = true; }
+        for (const u of theirs.slice(mine.length)) { const m = G.g.move(toMv(u)); if (!m) break; G.last = [m.from, m.to]; moveSound(m, G.g); queueAnim(m); changed = true; }
         G.sel = null; G.dots = []; checkOver(); publish();
       } else if (mine.length > theirs.length) publish();
       if (o.presence.r && !G.over) { endGame(G.my, 'Đối thủ đầu hàng'); changed = true; }
@@ -732,23 +762,57 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
       if (!FEED) { feedState = 'error'; if (!OV && route() === 'news') render(); }
     });
   }
+  const ytId = u => { try { const x = new URL(u), id = x.hostname === 'youtu.be' ? x.pathname.slice(1) : x.searchParams.get('v') || ''; return /^[\w-]{11}$/.test(id) ? id : ''; } catch (e) { return ''; } };
+  const CAN_EMBED = !window.claude; // trong Claude, CSP chặn iframe và ảnh từ trang ngoài
+  // Ảnh từ trang ngoài có thể không tải được: khung .thumb tự chuyển sang nền trơn (xem listener 'error' bên dưới).
+  const thumb = (url, cls, inner = '') => `<span class="thumb ${cls}${url ? '' : ' noimg'}">${url ? `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${inner}</span>`;
+  const newsList = () => FEED.news.filter(n => n && safeUrl(n.url)).sort((x, y) => String(y.date).localeCompare(String(x.date)));
+  const vidList = () => FEED.videos.filter(v => v && safeUrl(v.url));
+  const vidThumb = v => (ytId(v.url) ? `https://i.ytimg.com/vi/${ytId(v.url)}/hqdefault.jpg` : null);
   function vNews() {
     const top = `<header class="top"><h1 style="font-size:26px">Tin cờ vua</h1></header>`;
     if (!FEED) return top + (feedState === 'error'
       ? `<section class="card"><h2>Chưa tải được tin</h2><p class="sub">Kiểm tra kết nối mạng rồi thử lại.</p><button class="btn alt" style="margin-top:12px" data-act="feed-retry">Thử lại</button></section>`
       : `<section class="card" aria-busy="true"><p class="sub">Đang tải tin.</p></section>`);
-    const news = FEED.news.filter(n => n && safeUrl(n.url)).sort((x, y) => String(y.date).localeCompare(String(x.date))), vids = FEED.videos.filter(v => v && safeUrl(v.url)), srcs = (FEED.sources || []).filter(x => x && safeUrl(x.url));
+    const news = newsList(), vids = vidList(), srcs = (FEED.sources || []).filter(x => x && safeUrl(x.url));
     return `${top}
-    <p class="note">Cập nhật ${esc(viDate(FEED.updated))}. Tin do AI tổng hợp và tóm tắt từ nguồn công khai, bấm vào từng tin để đọc bài gốc.</p>
+    <p class="note">Cập nhật ${esc(viDate(FEED.updated))}. Tin do AI tổng hợp và tóm tắt từ nguồn công khai.</p>
     <section class="card"><div class="sec-h"><h2>Tin mới</h2><span class="num">${news.length}</span></div>
-      ${news.length ? `<div class="feed">${news.map(n => `<a class="news" href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener noreferrer"><span class="eyebrow">${esc(n.source || '')}${viDate(n.date) ? ' · ' + viDate(n.date) : ''}</span><b>${esc(n.title)}</b>${n.summary ? `<small>${esc(n.summary)}</small>` : ''}</a>`).join('')}</div>` : `<p class="sub">Chưa có tin mới.</p>`}
+      ${news.length ? `<div class="feed">${news.map((n, i) => `<button class="news" data-act="article" data-i="${i}"><span class="nx"><span class="eyebrow">${esc(n.source || '')}${viDate(n.date) ? ' · ' + viDate(n.date) : ''}</span><b>${esc(n.title)}</b>${n.summary ? `<small>${esc(n.summary)}</small>` : ''}</span>${safeUrl(n.image) ? thumb(safeUrl(n.image), 'sm') : ''}</button>`).join('')}</div>` : `<p class="sub">Chưa có tin mới.</p>`}
     </section>
-    <section class="card"><div class="sec-h"><h2>Video kinh điển</h2><span>Mở trên YouTube</span></div>
-      ${vids.length ? `<div class="feed">${vids.map(v => { const c = T.classics.find(x => x.id === v.classic);
-        return `<div class="vid"><a href="${esc(safeUrl(v.url))}" target="_blank" rel="noopener noreferrer"><span class="vplay">${ic('video')}</span><span><b>${esc(v.title)}</b>${v.note ? `<small>${esc(v.note)}</small>` : ''}</span></a>${c ? `<button class="btn alt sm" data-act="classic" data-id="${c.id}">Xem lại từng nước trong app</button>` : ''}</div>`; }).join('')}</div>` : `<p class="sub">Chưa có video.</p>`}
+    <section class="card"><div class="sec-h"><h2>Video kinh điển</h2><span class="num">${vids.length}</span></div>
+      ${vids.length ? `<div class="feed vids">${vids.map((v, i) => `<button class="vid" data-act="video" data-i="${i}">${thumb(vidThumb(v), 'wide', `<span class="vplay">${ic('video')}</span>`)}<b>${esc(v.title)}</b>${v.note ? `<small>${esc(v.note)}</small>` : ''}</button>`).join('')}</div>` : `<p class="sub">Chưa có video.</p>`}
     </section>
     ${srcs.length ? `<section class="card"><div class="sec-h"><h2>Nguồn theo dõi</h2></div><div class="feed">${srcs.map(x => `<a class="src" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer"><span><b>${esc(x.name)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${ic('chev')}</a>`).join('')}</div></section>` : ''}`;
   }
+  function openArticle(i) {
+    const n = FEED && newsList()[i]; if (!n) return;
+    const paras = Array.isArray(n.body) && n.body.length ? n.body : [n.summary].filter(Boolean);
+    openOverlay('article');
+    head(`<div class="pl-title">Tin cờ vua</div>`);
+    body(`<article class="art">${safeUrl(n.image) ? thumb(safeUrl(n.image), 'wide') : ''}
+      <p class="eyebrow">${esc(n.source || '')}${viDate(n.date) ? ' · ' + viDate(n.date) : ''}</p>
+      <h2 class="pl-h">${esc(n.title)}</h2>
+      ${paras.map(t => `<p>${esc(t)}</p>`).join('')}
+      <p class="note">Bản tóm tắt này do AI viết từ bài gốc và có thể thiếu chi tiết. Đọc bài gốc để có thông tin đầy đủ.</p></article>`);
+    foot(`<a class="btn" href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener noreferrer">Đọc bài gốc${n.source ? ' tại ' + esc(n.source) : ''}</a>`);
+    $('#pl-body').scrollTop = 0;
+  }
+  function openVideo(i) {
+    const v = FEED && vidList()[i]; if (!v) return;
+    const id = ytId(v.url), c = T.classics.find(x => x.id === v.classic), embed = CAN_EMBED && id;
+    openOverlay('video');
+    head(`<div class="pl-title">Video kinh điển</div>`);
+    body(`<article class="art">
+      ${embed ? `<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0" title="${esc(v.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`
+        : `<a href="${esc(safeUrl(v.url))}" target="_blank" rel="noopener noreferrer" aria-label="Mở video trên YouTube">${thumb(vidThumb(v), 'wide', `<span class="vplay">${ic('video')}</span>`)}</a>`}
+      <h2 class="pl-h">${esc(v.title)}</h2>
+      ${v.note ? `<p>${esc(v.note)}</p>` : ''}
+      <p class="help">${embed ? 'Nếu khung video báo lỗi thì chủ kênh đã tắt quyền phát ngoài YouTube. Khi đó hãy mở trên YouTube.' : 'Ở đây không phát video trực tiếp được. Bấm vào ảnh để mở trên YouTube.'}</p></article>`);
+    foot(`${c ? `<button class="btn" data-act="classic" data-id="${c.id}">Xem lại từng nước trong app</button>` : ''}<a class="btn alt" href="${esc(safeUrl(v.url))}" target="_blank" rel="noopener noreferrer">Mở trên YouTube</a>`);
+    $('#pl-body').scrollTop = 0;
+  }
+  document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.closest) { const box = t.closest('.thumb'); if (box) box.classList.add('noimg'); } }, true);
 
   function render() {
     if (OV) return;
@@ -772,6 +836,8 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
       case 'go': location.hash = d.to; break;
       case 'filter': ui.filter = d.f; render(); break;
       case 'feed-retry': loadFeed(); render(); break;
+      case 'article': openArticle(+d.i); break;
+      case 'video': openVideo(+d.i); break;
       case 'share': share(); break;
       case 'level': ui.level = +d.l; render(); break;
       case 'color': ui.color = d.c; render(); break;
@@ -796,6 +862,7 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
     if (d.act === 'close') { closeOverlay(); return; }
     if (d.act === 'share') { share(); return; }
     if (OV === 'learn') learnClick(d); else if (OV === 'replay') replayClick(d); else if (OV === 'game') gameClick(d); else if (OV === 'sum') sumClick(d);
+    else if (OV === 'video' && d.act === 'classic') openClassic(d.id);
   });
   document.addEventListener('keydown', e => {
     if (!OV) return;

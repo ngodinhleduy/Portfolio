@@ -16,6 +16,8 @@ for (const key of ['news', 'videos', 'sources']) need(Array.isArray(feed[key]), 
   need(text(n.source, 40), `news[${i}].source`);
   need(isDate(n.date), `news[${i}].date`);
   need(isUrl(n.url), `news[${i}].url`);
+  need(n.image === undefined || isUrl(n.image), `news[${i}].image phải là link https`);
+  need(n.body === undefined || (Array.isArray(n.body) && n.body.length <= 6 && n.body.every(t => text(t, 700))), `news[${i}].body phải là mảng tối đa 6 đoạn`);
 });
 (feed.videos || []).forEach((v, i) => {
   need(text(v.title, 160), `videos[${i}].title`);
