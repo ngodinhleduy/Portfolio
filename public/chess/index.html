@@ -254,6 +254,10 @@ button.sq:focus-visible{outline-offset:-3px;z-index:2}
 .btn.sm{white-space:nowrap}
 .pl-foot:empty{display:none}
 .row .lbl{font-weight:600;font-size:14px}.row .lbl small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+.srcs summary{font:600 15px/1.3 var(--f-d);min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none;color:var(--mute)}
+.srcs summary::-webkit-details-marker{display:none}
+.srcs summary::after{content:"+";font-size:20px}
+.srcs[open] summary::after{content:"\2212"}
 /* tin tức */
 .feed{display:flex;flex-direction:column}
 .news,.src{display:flex;color:inherit;text-decoration:none;text-align:left;width:100%;padding:14px 0;border-top:1px solid var(--line);min-height:48px;gap:12px}

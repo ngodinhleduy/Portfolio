@@ -668,13 +668,13 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
     const done = Object.keys(state.lessons).filter(id => lessonIdx(id) >= 0).length, cur = nextLesson(); let n = 0;
     return `<header class="top"><h1 style="font-size:26px">Lộ trình</h1><span class="chip">${pcs(rankUnit().piece)}<span>Cấp ${rankUnit().name}</span></span></header>
     <section class="card"><div class="sec-h"><h2>Từ Tốt tới Vua</h2><span class="num">${done}/${LESSONS.length} bài</span></div><div class="bar" style="height:8px;margin:0"><i style="width:${done / LESSONS.length * 100}%"></i></div></section>
-    ${(T.sources || []).length ? `<section class="card"><p class="eyebrow">Giáo trình tham khảo</p><div class="feed">${T.sources.map(x => `<div class="src"><span><b>${esc(x.name)}</b><small>${esc([x.by, x.note].filter(Boolean).join('. '))}</small></span></div>`).join('')}</div></section>` : ''}
     ${T.units.map((u, ui_) => {
       const dn = u.lessons.filter(l => state.lessons[l.id]).length;
       return `<section class="card unit"><div class="unit-h"><span class="emb">${pcs(u.piece)}</span><div><p class="eyebrow">Chặng ${ui_ + 1} · ${u.name}</p><h2>${esc(u.title)}</h2></div><span class="xp">${dn}/${u.lessons.length}</span></div>
       <ol class="rail">${u.lessons.map(l => { const i = n++, isDone = !!state.lessons[l.id], open = canOpen(i), isCur = cur && cur.id === l.id;
         return `<li><button class="node ${isDone ? 'done' : isCur ? 'cur' : open ? '' : 'lock'}" data-act="lesson" data-id="${l.id}" ${open ? '' : 'aria-disabled="true"'}><span class="nb">${isDone ? ic('check') : open ? i + 1 : ic('lock')}</span><span class="nt">${esc(l.title)}<small>${l.steps.length} bước · ${isDone ? 'Đã học, ôn lại +3 XP' : '+10 XP'}</small></span>${ic('chev')}</button></li>`; }).join('')}</ol></section>`;
-    }).join('')}`;
+    }).join('')}
+    ${(T.sources || []).length ? `<details class="card srcs"><summary>Giáo trình tham khảo</summary><div class="feed">${T.sources.map(x => `<div class="src"><span><b>${esc(x.name)}</b><small>${esc([x.by, x.note].filter(Boolean).join('. '))}</small></span></div>`).join('')}</div></details>` : ''}`;
   }
   function vPractice() {
     const fs = [['all', 'Tất cả'], ['mate', 'Chiếu hết'], ['tactic', 'Chiến thuật'], ['endgame', 'Tàn cuộc']], list = T.puzzles.filter(p => ui.filter === 'all' || p.theme === ui.filter);
