@@ -628,7 +628,7 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
     const s = streak(), act = active(today()), pz = dailyPuzzle(), d = peek(today()), nx = nextLesson(), rs = remindState(), ms = missions();
     const cap = !s && !act ? ['Chưa có chuỗi nào', 'Xong 1 nhiệm vụ hôm nay để bắt đầu.'] : act ? ['ngày liên tiếp', 'Hôm nay đã giữ chuỗi.'] : ['ngày liên tiếp', `Hôm nay chưa học. Còn ${leftText()}.`];
     return `
-    <header class="top"><div class="brand">${pcs('p')}Tốt</div><div class="chips"><span class="chip fire ${s ? '' : 'off'}" title="Chuỗi ngày">${ic('flame', 'fill')}${s}</span><span class="chip" title="Điểm kinh nghiệm">${ic('bolt', 'fill')}${state.xp} XP</span></div></header>
+    <header class="top"><div class="brand">${pcs('p')}Tốt</div><div class="chips"><span class="chip fire ${s ? '' : 'off'}" title="Chuỗi ngày">${ic('flame', 'fill')}${s}</span><span class="chip" title="Điểm kinh nghiệm">${ic('bolt', 'fill')}${state.xp} XP</span><button class="icbtn" data-act="settings" aria-label="Cài đặt">${ic('gear')}</button></div></header>
     ${rs === 'urgent' ? `<div class="banner" role="status">${ic('bell')}<span>Đã qua giờ nhắc ${esc(state.remind.time)}. Còn ${leftText()} để ${s ? 'giữ chuỗi ' + s + ' ngày' : 'bắt đầu chuỗi'}.</span></div>` : ''}
     <section class="card hero ${act || s ? '' : 'off'}">
       <div><p class="eyebrow">Chuỗi ngày học</p><div class="big">${s}${ic('flame', 'fill')}</div><p class="cap">${cap[0]}</p><p class="sub">${cap[1]}${state.best > s ? ` Kỷ lục ${state.best} ngày.` : ''}</p></div>
@@ -644,20 +644,30 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
       <p class="sub" style="margin-top:10px">Xong 1 nhiệm vụ là giữ được chuỗi. Xong cả 3 nhận thêm 25 XP.</p>
     </section>
     ${nx ? `<section class="card"><button class="next" data-act="lesson" data-id="${nx.id}"><span class="emb">${pcs(nx.unit.piece)}</span><span><span class="eyebrow">Học tiếp · Chặng ${nx.ui + 1}</span><b>${esc(nx.title)}</b><span class="sub">${nx.steps.length} bước · +10 XP</span></span>${ic('chev')}</button></section>`
-      : `<section class="card"><p class="eyebrow">Lộ trình</p><h2>Bạn đã học hết ${LESSONS.length} bài</h2><p class="sub">Giữ phong độ bằng thế cờ mỗi ngày.</p></section>`}
-    <section class="card" id="prefs"><div class="sec-h"><h2>Nhắc học và âm thanh</h2></div>
-      <div class="row"><label for="remind-on">Nhắc mỗi ngày<small>${NATIVE ? 'Hiện băng nhắc trong app và trên widget' : 'Hiện băng nhắc trong app'}</small></label><input class="sw" type="checkbox" id="remind-on" ${state.remind.on ? 'checked' : ''}></div>
-      <div class="row"><label for="remind-time">Giờ nhắc</label><input type="time" id="remind-time" value="${esc(state.remind.time)}"></div>
-      <div class="row"><label for="sound-on">Âm thanh<small>Tiếng đặt quân, ăn quân, chiếu, thắng thua</small></label><input class="sw" type="checkbox" id="sound-on" ${state.sound ? 'checked' : ''}></div>
-      <div class="row"><span><b style="font-weight:600;font-size:14px">Chia sẻ thành tích</b><small style="display:block;color:var(--mute);font-size:13px">Sao chép một dòng tóm tắt để gửi bạn bè</small></span><button class="btn alt sm" data-act="share">Sao chép</button></div>
-    </section>
-    ${NATIVE ? `<section class="card"><p class="eyebrow">Widget màn hình chính</p><h2>Ghim Tốt ra ngoài app</h2><p class="sub">Nhấn giữ vào chỗ trống trên màn hình chính, chọn Widget rồi tìm Tốt. Có 4 mẫu: chuỗi ngày, nhắc học, nước đi hôm nay và nhiệm vụ.</p></section>` : ''}`;
+      : `<section class="card"><p class="eyebrow">Lộ trình</p><h2>Bạn đã học hết ${LESSONS.length} bài</h2><p class="sub">Giữ phong độ bằng thế cờ mỗi ngày.</p></section>`}`;
+  }
+  function openSettings() {
+    openOverlay('settings');
+    head(`<div class="pl-title">Cài đặt</div>`);
+    body(`<div class="set">
+      <section class="card"><p class="eyebrow">Nhắc học</p>
+        <div class="row"><label for="remind-on">Nhắc mỗi ngày<small>${NATIVE ? 'Hiện băng nhắc trong app và trên widget Nhắc học' : 'Hiện băng nhắc trong app khi tới giờ mà chưa học'}</small></label><input class="sw" type="checkbox" id="remind-on" ${state.remind.on ? 'checked' : ''}></div>
+        <div class="row"><label for="remind-time">Giờ nhắc</label><input type="time" id="remind-time" value="${esc(state.remind.time)}"></div></section>
+      <section class="card"><p class="eyebrow">Âm thanh</p>
+        <div class="row"><label for="sound-on">Âm thanh<small>Tiếng đặt quân, ăn quân, chiếu, thắng thua</small></label><input class="sw" type="checkbox" id="sound-on" ${state.sound ? 'checked' : ''}></div></section>
+      <section class="card"><p class="eyebrow">Lộ trình</p>
+        <div class="row"><label for="unlock-all">Mở khóa tất cả bài<small>Để xem thử bài nâng cao, không cần học tuần tự</small></label><input class="sw" type="checkbox" id="unlock-all" ${state.unlockAll ? 'checked' : ''}></div></section>
+      ${NATIVE ? `<section class="card"><p class="eyebrow">Widget màn hình chính</p><p class="sub">Nhấn giữ vào chỗ trống trên màn hình chính, chọn Widget rồi tìm Tốt. Có 4 mẫu: chuỗi ngày, nhắc học, nước đi hôm nay và nhiệm vụ.</p></section>` : ''}
+      <section class="card"><p class="eyebrow">Thành tích</p>
+        <div class="row"><span class="lbl">Chia sẻ thành tích<small>Sao chép một dòng tóm tắt để gửi bạn bè</small></span><button class="btn alt sm" data-act="share">Sao chép</button></div></section>
+    </div>`);
+    foot('');
+    $('#pl-body').scrollTop = 0;
   }
   function vPath() {
     const done = Object.keys(state.lessons).filter(id => lessonIdx(id) >= 0).length, cur = nextLesson(); let n = 0;
     return `<header class="top"><h1 style="font-size:26px">Lộ trình</h1><span class="chip">${pcs(rankUnit().piece)}<span>Cấp ${rankUnit().name}</span></span></header>
-    <section class="card"><div class="sec-h"><h2>Từ Tốt tới Vua</h2><span class="num">${done}/${LESSONS.length} bài</span></div><div class="bar" style="height:8px;margin:0"><i style="width:${done / LESSONS.length * 100}%"></i></div>
-      <div class="row" style="margin-top:10px"><label for="unlock-all">Mở khóa tất cả<small>Để xem thử bài nâng cao, không cần học tuần tự</small></label><input class="sw" type="checkbox" id="unlock-all" ${state.unlockAll ? 'checked' : ''}></div></section>
+    <section class="card"><div class="sec-h"><h2>Từ Tốt tới Vua</h2><span class="num">${done}/${LESSONS.length} bài</span></div><div class="bar" style="height:8px;margin:0"><i style="width:${done / LESSONS.length * 100}%"></i></div></section>
     ${(T.sources || []).length ? `<section class="card"><p class="eyebrow">Giáo trình tham khảo</p><div class="feed">${T.sources.map(x => `<div class="src"><span><b>${esc(x.name)}</b><small>${esc([x.by, x.note].filter(Boolean).join('. '))}</small></span></div>`).join('')}</div></section>` : ''}
     ${T.units.map((u, ui_) => {
       const dn = u.lessons.filter(l => state.lessons[l.id]).length;
@@ -835,6 +845,7 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
       case 'practice': location.hash = 'practice'; break;
       case 'go': location.hash = d.to; break;
       case 'filter': ui.filter = d.f; render(); break;
+      case 'settings': openSettings(); break;
       case 'feed-retry': loadFeed(); render(); break;
       case 'article': openArticle(+d.i); break;
       case 'video': openVideo(+d.i); break;
@@ -848,14 +859,14 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
       case 'room-join': goOnline($('#room-code').value, 'b'); break;
     }
   });
-  $('#view').addEventListener('change', e => {
+  document.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'remind-on') state.remind.on = t.checked;
     else if (t.id === 'remind-time' && /^\d\d:\d\d$/.test(t.value)) state.remind.time = t.value;
     else if (t.id === 'sound-on') { state.sound = t.checked; if (t.checked) sfx('good'); }
     else if (t.id === 'unlock-all') state.unlockAll = t.checked;
     else return;
-    save(); setTimeout(render, 0);
+    save(); if (!OV) setTimeout(render, 0);
   });
   $('#player').addEventListener('click', e => {
     const b = e.target.closest('[data-sq],[data-act],[data-opt],[data-promo],[data-ply]'); if (!b || b.disabled) return; const d = b.dataset;
