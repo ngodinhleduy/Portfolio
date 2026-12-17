@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Tốt</string>
+    <string name="title_activity_main">Tốt</string>
+    <string name="package_name">com.totchess.app</string>
+    <string name="custom_url_scheme">com.totchess.app</string>
+</resources>

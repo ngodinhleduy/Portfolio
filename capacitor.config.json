@@ -1,0 +1,7 @@
+{
+  "appId": "com.totchess.app",
+  "appName": "Tốt",
+  "webDir": "public/chess",
+  "backgroundColor": "#050c08",
+  "android": { "backgroundColor": "#050c08" }
+}

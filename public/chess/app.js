@@ -195,12 +195,15 @@
 
   /* ---------- overlay chung ---------- */
   let OV = null; // 'learn' | 'sum' | 'replay' | 'game'
-  function openOverlay(kind) { OV = kind; $('#player').hidden = false; document.body.classList.add('lock'); }
-  function closeOverlay() {
+  function openOverlay(kind) {
+    if (!OV) { try { history.pushState({ ov: 1 }, ''); } catch (e) { /* không có history thì bỏ qua */ } } // để nút Back của Android đóng overlay
+    OV = kind; $('#player').hidden = false; document.body.classList.add('lock'); }
+  function closeOverlay(fromPop) {
     if (OV === 'game') leaveGame();
     if (R && R.timer) clearInterval(R.timer);
     OV = null; P = null; S = null; R = null; G = null;
     $('#player').hidden = true; document.body.classList.remove('lock'); render();
+    if (fromPop !== true) { try { if (history.state && history.state.ov) history.back(); } catch (e) { /* bỏ qua */ } }
   }
   const head = h => { $('#pl-head').innerHTML = h; };
   const body = h => { $('#pl-body').innerHTML = h; };
@@ -770,6 +773,7 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
     else if (OV === 'replay' && e.key === 'ArrowRight') replayGo(R.i + 1);
     else if (OV === 'replay' && e.key === 'ArrowLeft') replayGo(R.i - 1, true);
   });
+  window.addEventListener('popstate', () => { if (OV) closeOverlay(true); });
   window.addEventListener('hashchange', () => { if (!OV) { render(); window.scrollTo(0, 0); } });
   setInterval(() => { if (!OV && (route() === 'today' || route() === 'widgets')) render(); }, 30000);
 
@@ -783,8 +787,8 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
   if (cl && typeof cl.use === 'function') {
     ['room', 'sample'].forEach(n => Promise.resolve().then(() => cl.use(n)).then(v => { CAP[n] = v || null; }, () => { CAP[n] = null; }).then(() => { if (!OV && route() === 'play') render(); }));
   } else { CAP.room = null; CAP.sample = null; }
-  // Bản chạy độc lập (GitHub Pages): đăng ký service worker để cài được và chạy offline. Trong Claude thì bỏ qua.
-  if (!cl && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  // Bản web độc lập (GitHub Pages): đăng ký service worker để cài được và chạy offline. Trong Claude và trong app Android thì bỏ qua.
+  if (!cl && !window.Capacitor && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
   }
   try { if (cl && cl.hot && cl.hot.snapshot) cl.hot.snapshot(() => ({ state })); } catch (e) { /* không có hot reload */ }
