@@ -245,55 +245,20 @@ button.sq:focus-visible{outline-offset:-3px;z-index:2}
 .status.end{color:var(--brass)}
 .roomcode{font:800 30px/1 var(--f-d);letter-spacing:.2em;text-align:center;padding:14px;border-radius:14px;background:var(--felt);border:1px dashed var(--line)}
 
-/* widgets */
-.phone{background:#000;border-radius:44px;padding:12px;border:1px solid #1b2a21}
-.wall{border-radius:34px;padding:14px 16px 18px;background:radial-gradient(120% 70% at 20% 0%,#1d4a31 0%,#0b1e14 55%,#060e09 100%);display:flex;flex-direction:column;gap:14px}
-.sbar{display:flex;justify-content:space-between;align-items:center;font:600 14px/1 var(--f-d);padding:2px 10px}
-.sbar i{width:22px;height:11px;border:1.5px solid var(--bone);border-radius:3px;position:relative;opacity:.9}
-.sbar i::after{content:"";position:absolute;inset:1.5px;right:5px;background:var(--bone);border-radius:1px}
-.wgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
-.wcell{display:flex;flex-direction:column;gap:6px;min-width:0}
-.wcell.s{grid-column:span 2}.wcell.m{grid-column:span 4}
-.wcell>small{text-align:center;font-size:12px;color:#c9d6cb}
-.wg{border-radius:22px;background:#0a1710;border:1px solid #1d3a29;padding:14px;display:flex;flex-direction:column;text-align:left;width:100%;min-width:0;overflow:hidden}
-.wcell.s .wg{aspect-ratio:1}
-.wg .wt{display:flex;align-items:center;gap:6px;font:600 12px/1 var(--f-b);color:var(--mute);letter-spacing:.04em;text-transform:uppercase}
-.wg .wt svg{width:15px;height:15px}
-.w-streak{background:linear-gradient(165deg,#1a4029,#0a1710 70%)}
-.w-streak .wt{color:var(--brass)}
-.w-streak .n{font:800 60px/.9 var(--f-d);letter-spacing:-.04em;margin-top:auto}
-.w-streak .u{font-size:13px;color:var(--mute);margin-bottom:8px}
-.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
-.wk i{aspect-ratio:1;border-radius:50%;background:#16301f}
-.wk i.on{background:var(--brass)}.wk i.now{box-shadow:inset 0 0 0 2px var(--brass)}.wk i.fut{background:none;box-shadow:inset 0 0 0 1px #1f3d2b}
-.w-rem .n{font:800 34px/1 var(--f-d);letter-spacing:-.02em;margin-top:auto}
-.w-rem .u{font-size:13px;color:var(--mute);margin-top:4px}
-.w-rem.urgent{background:linear-gradient(165deg,#3a2a0b,#0a1710 75%);border-color:#6b4d16}
-.w-rem.urgent .wt,.w-rem.urgent .n{color:var(--brass)}
-.w-rem.ok .n{color:var(--leaf)}
-.w-pz{display:grid;grid-template-columns:42% 1fr;gap:12px;padding:12px;align-items:center}
-.w-pz .q{font:800 15px/1.2 var(--f-d);margin:5px 0 8px}
-.wopts{display:flex;flex-direction:column;gap:6px}
-.wopt{min-height:36px;border-radius:99px;border:2px solid #050c08;background:var(--bone);color:#07100b;font:800 15px/1 var(--f-d);box-shadow:0 3px 0 #050c08;padding:0 12px}
-.wopt:active{transform:translateY(2px);box-shadow:0 1px 0 #050c08}
-.wopt.right{background:var(--leaf)}.wopt.wrong{background:var(--clay)}.wopt.idle{opacity:.55}
-.wopt[disabled]{cursor:default}
-.w-pz .res{font-size:12px;color:var(--mute);margin-top:6px;min-height:18px}
-.w-ms{gap:9px}
-.w-ms .wt{justify-content:space-between}
-.w-ms .wt b{color:var(--bone);font:800 14px/1 var(--f-d)}
-.wm{display:grid;grid-template-columns:1fr 34px;gap:10px;align-items:center;font-size:13px;font-weight:600}
-.wm span:last-child{text-align:right;color:var(--mute);font-family:var(--f-d)}
-.wm.on{color:var(--leaf)}
-.dock{display:flex;justify-content:center;padding:10px;border-radius:26px;background:rgba(239,233,216,.1);margin-top:4px}
-.appicon{width:58px;height:58px;border-radius:15px;background:var(--sq-d);display:grid;place-items:center}
-.appicon svg{width:44px;height:44px}
-.spec{display:flex;flex-direction:column}
-.spec div{display:grid;grid-template-columns:104px 1fr;gap:10px;padding:10px 0;font-size:14px}
-.spec div+div{border-top:1px solid var(--line)}
-.spec dt{font-weight:600}.spec dd{color:var(--mute)}
-.spec dd b{color:var(--bone);font-weight:600}
-
+/* tin tức */
+.feed{display:flex;flex-direction:column}
+.news,.src,.vid>a{display:flex;color:inherit;text-decoration:none;padding:12px 0;border-top:1px solid var(--line);min-height:48px}
+.feed>:first-child,.feed>.vid:first-child>a{border-top:0;padding-top:2px}
+.news{flex-direction:column;gap:5px}
+.news b,.vid b,.src b{font:600 16px/1.3 var(--f-d)}
+.news small,.vid small,.src small{display:block;font-size:14px;line-height:1.45;color:var(--mute)}
+.news:hover b,.vid>a:hover b,a.src:hover b{color:var(--leaf)}
+.vid{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--line)}
+.vid>a{gap:12px;align-items:flex-start;border-top:0}
+.vid .btn{align-self:flex-start;width:auto;margin:0 0 12px 56px}
+.vplay{width:44px;height:44px;border-radius:12px;background:var(--sq-d);display:grid;place-items:center;flex:none;color:var(--bone)}
+.src{align-items:center;justify-content:space-between;gap:12px}
+.src span{display:flex;flex-direction:column;gap:3px}
 .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--bone);color:var(--ink);padding:10px 16px;border-radius:99px;font-weight:600;font-size:14px;z-index:40;max-width:calc(100% - 32px);text-align:center}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:30}
 @media (max-width:359px){.daily{grid-template-columns:104px 1fr}.hero .big{font-size:68px}}
@@ -315,6 +280,8 @@ button.sq:focus-visible{outline-offset:-3px;z-index:2}
     <symbol id="i-path" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></symbol>
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 9a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3l1.5 7a2.2 2.2 0 0 1-4 1.6L15.500 15h-7l-1 2.600a2.200 2.200 0 0 1-4-1.600z"/><path d="M8.500 9.500v3M7 11h3M15.500 11h.01"/></symbol>
+    <symbol id="i-news" viewBox="0 0 24 24"><path d="M5 5h11v13a2 2 0 0 0 2 2H7a2 2 0 0 1-2-2z"/><path d="M16 9h3v9a2 2 0 0 1-1 1.700M8 9h5M8 12.500h5M8 16h3"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="3.500" y="5.500" width="17" height="13" rx="3"/><path d="M10.500 9.500v5l4.500-2.500z"/></symbol>
     <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
@@ -333,7 +300,7 @@ button.sq:focus-visible{outline-offset:-3px;z-index:2}
     <a href="#path" data-tab="path"><svg class="ic"><use href="#i-path"/></svg>Lộ trình</a>
     <a href="#practice" data-tab="practice"><svg class="ic"><use href="#i-target"/></svg>Luyện tập</a>
     <a href="#play" data-tab="play"><svg class="ic"><use href="#i-play"/></svg>Chơi</a>
-    <a href="#widgets" data-tab="widgets"><svg class="ic"><use href="#i-grid"/></svg>Widget</a>
+    <a href="#news" data-tab="news"><svg class="ic"><use href="#i-news"/></svg>Tin tức</a>
   </nav>
 </div>
 

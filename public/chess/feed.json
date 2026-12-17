@@ -1,0 +1,64 @@
+{
+  "updated": "2026-12-17",
+  "news": [
+    {
+      "title": "Bảng xếp hạng FIDE tháng 12: Caruana trở lại số 2, Carlsen mất 19 điểm",
+      "summary": "Carlsen vẫn đứng đầu nhưng khoảng cách đã thu hẹp, Caruana quay lại vị trí thứ hai trên bảng xếp hạng cờ tiêu chuẩn.",
+      "source": "Chess.com",
+      "date": "2026-12-01",
+      "url": "https://www.chess.com/news/view/december-2026-fide-rating-list"
+    },
+    {
+      "title": "Maghsoodloo vô địch Titled Tuesday ngày 15 tháng 12",
+      "summary": "Kỳ thủ Iran Parham Maghsoodloo thắng giải cờ chớp hàng tuần dành cho các kỳ thủ có danh hiệu sau một ván cuối căng thẳng.",
+      "source": "Chess.com",
+      "date": "2026-12-15",
+      "url": "https://www.chess.com/news/view/maghsoodloo-wins-titled-tuesday-december-15-2026"
+    },
+    {
+      "title": "Speed Chess Championship: Sindarov thắng Caruana, Lazavik vào bán kết",
+      "summary": "Vòng 16 và tứ kết giải cờ nhanh trực tuyến Speed Chess Championship 2026, với Sindarov, Caruana, Lazavik và Praggnanandhaa.",
+      "source": "Chess.com",
+      "date": "2026-12-14",
+      "url": "https://www.chess.com/news/view/2026-speed-chess-championship-r16-sindarov-caruana-qf-lazavik-praggnanandhaa"
+    },
+    {
+      "title": "FIDE công bố bảng hệ số tháng 12 năm 2026",
+      "summary": "Thông báo chính thức của Liên đoàn Cờ vua Thế giới về bảng hệ số Elo mới cho cờ tiêu chuẩn, cờ nhanh và cờ chớp.",
+      "source": "FIDE",
+      "date": "2026-12-01",
+      "url": "https://www.fide.com/fide-december-2026-rating-list-published/"
+    }
+  ],
+  "videos": [
+    {
+      "title": "Paul Morphy's Opera Game - Every Move Explained For Chess Beginners",
+      "note": "Ván cờ ở nhà hát Opera, giải thích từng nước cho người mới.",
+      "classic": "c1",
+      "url": "https://www.youtube.com/watch?v=oWA_GuZJpKg"
+    },
+    {
+      "title": "Anderssen vs Kieseritzky (1851) — The Immortal Game Explained",
+      "note": "Ván cờ Bất tử: Trắng thí Tượng, hai Xe và Hậu để chiếu hết.",
+      "classic": "c2",
+      "url": "https://www.youtube.com/watch?v=Y4I1ELYudU0"
+    },
+    {
+      "title": "Game of the Century Chess - Donald Byrne vs Bobby Fischer",
+      "note": "Ván cờ Thế kỷ: Fischer 13 tuổi thí Hậu trước Donald Byrne.",
+      "classic": "c3",
+      "url": "https://www.youtube.com/watch?v=wsaD8GLw0qw"
+    },
+    {
+      "title": "Stockfish Analyzes \"The Game of the Century\": Byrne vs Fischer (1956)",
+      "note": "Cùng ván cờ Thế kỷ, phân tích bằng engine Stockfish.",
+      "classic": "c3",
+      "url": "https://www.youtube.com/watch?v=0hRyHeQsFi8"
+    }
+  ],
+  "sources": [
+    { "name": "FIDE", "note": "Tin chính thức của Liên đoàn Cờ vua Thế giới", "url": "https://www.fide.com/category/chess-news/" },
+    { "name": "Chess.com News", "note": "Tường thuật giải đấu hàng ngày", "url": "https://www.chess.com/news" },
+    { "name": "ChessBase", "note": "Tin tức và bình luận chuyên sâu", "url": "https://en.chessbase.com" }
+  ]
+}

@@ -6,11 +6,13 @@ import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 
 import com.getcapacitor.BridgeActivity;
+import com.totchess.app.widget.TotWidgetsPlugin;
 
 public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(TotWidgetsPlugin.class);
         super.onCreate(savedInstanceState);
 
         // Nút Back: lùi trong lịch sử của web (đóng overlay, quay lại tab trước).

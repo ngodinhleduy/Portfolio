@@ -6,6 +6,7 @@ on:
     paths:
       - android/**
       - public/chess/**
+      - '!public/chess/feed.json'
       - capacitor.config.json
       - package.json
       - package-lock.json

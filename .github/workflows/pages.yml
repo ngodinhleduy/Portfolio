@@ -25,6 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/validate-chess.mjs
+      - run: node scripts/validate-feed.mjs
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

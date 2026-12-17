@@ -25,6 +25,54 @@
 
         </activity>
 
+        <receiver
+            android:name=".widget.StreakWidget"
+            android:exported="true"
+            android:label="@string/w_streak">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_streak_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.RemindWidget"
+            android:exported="true"
+            android:label="@string/w_remind">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_remind_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.PuzzleWidget"
+            android:exported="true"
+            android:label="@string/w_puzzle">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_puzzle_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MissionsWidget"
+            android:exported="true"
+            android:label="@string/w_missions">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_missions_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
