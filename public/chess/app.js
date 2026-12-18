@@ -651,13 +651,13 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
     head(`<div class="pl-title">Cài đặt</div>`);
     body(`<div class="set">
       <section class="card"><p class="eyebrow">Nhắc học</p>
-        <div class="row"><label for="remind-on">Nhắc mỗi ngày<small>${NATIVE ? 'Hiện băng nhắc trong app và trên widget Nhắc học' : 'Hiện băng nhắc trong app khi tới giờ mà chưa học'}</small></label><input class="sw" type="checkbox" id="remind-on" ${state.remind.on ? 'checked' : ''}></div>
+        <div class="row"><label for="remind-on">Nhắc mỗi ngày<small>${HAS_WIDGETS ? 'Hiện băng nhắc trong app và trên widget Nhắc học' : 'Hiện băng nhắc trong app khi tới giờ mà chưa học'}</small></label><input class="sw" type="checkbox" id="remind-on" ${state.remind.on ? 'checked' : ''}></div>
         <div class="row"><label for="remind-time">Giờ nhắc</label><input type="time" id="remind-time" value="${esc(state.remind.time)}"></div></section>
       <section class="card"><p class="eyebrow">Âm thanh</p>
         <div class="row"><label for="sound-on">Âm thanh<small>Tiếng đặt quân, ăn quân, chiếu, thắng thua</small></label><input class="sw" type="checkbox" id="sound-on" ${state.sound ? 'checked' : ''}></div></section>
       <section class="card"><p class="eyebrow">Lộ trình</p>
         <div class="row"><label for="unlock-all">Mở khóa tất cả bài<small>Để xem thử bài nâng cao, không cần học tuần tự</small></label><input class="sw" type="checkbox" id="unlock-all" ${state.unlockAll ? 'checked' : ''}></div></section>
-      ${NATIVE ? `<section class="card"><p class="eyebrow">Widget màn hình chính</p><p class="sub">Nhấn giữ vào chỗ trống trên màn hình chính, chọn Widget rồi tìm Tốt. Có 4 mẫu: chuỗi ngày, nhắc học, nước đi hôm nay và nhiệm vụ.</p></section>` : ''}
+      ${HAS_WIDGETS ? `<section class="card"><p class="eyebrow">Widget màn hình chính</p><p class="sub">Nhấn giữ vào chỗ trống trên màn hình chính, chọn Widget rồi tìm Tốt. Có 4 mẫu: chuỗi ngày, nhắc học, nước đi hôm nay và nhiệm vụ.</p></section>` : ''}
       <section class="card"><p class="eyebrow">Thành tích</p>
         <div class="row"><span class="lbl">Chia sẻ thành tích<small>Sao chép một dòng tóm tắt để gửi bạn bè</small></span><button class="btn alt sm" data-act="share">Sao chép</button></div></section>
     </div>`);
@@ -709,6 +709,7 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
      Widget là native. App chỉ tính sẵn dữ liệu rồi gửi sang qua plugin TotWidgets,
      và nhận lại câu trả lời người dùng đã bấm trên widget câu đố. */
   const NATIVE = !!(window.Capacitor && typeof window.Capacitor.nativePromise === 'function');
+  const HAS_WIDGETS = NATIVE && typeof window.Capacitor.getPlatform === 'function' && window.Capacitor.getPlatform() === 'android'; // iOS chưa có widget
   const wcache = {};
   function widgetOpts(date = new Date()) {
     const k = keyOf(date); if (wcache[k]) return wcache[k];
@@ -738,11 +739,11 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
   }
   let syncT = null;
   function syncNative() {
-    if (!NATIVE) return; clearTimeout(syncT);
+    if (!HAS_WIDGETS) return; clearTimeout(syncT);
     syncT = setTimeout(() => { try { window.Capacitor.nativePromise('TotWidgets', 'sync', { data: JSON.stringify(widgetPayload()) }).catch(() => {}); } catch (e) { /* bản cũ chưa có plugin */ } }, 200);
   }
   function pullNative() {
-    if (!NATIVE) return;
+    if (!HAS_WIDGETS) return;
     try {
       window.Capacitor.nativePromise('TotWidgets', 'pull', {}).then(r => {
         const u = r && r.answers && r.answers[today()], d = day();
