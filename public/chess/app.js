@@ -657,7 +657,7 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
         <div class="row"><label for="sound-on">Âm thanh<small>Tiếng đặt quân, ăn quân, chiếu, thắng thua</small></label><input class="sw" type="checkbox" id="sound-on" ${state.sound ? 'checked' : ''}></div></section>
       <section class="card"><p class="eyebrow">Lộ trình</p>
         <div class="row"><label for="unlock-all">Mở khóa tất cả bài<small>Để xem thử bài nâng cao, không cần học tuần tự</small></label><input class="sw" type="checkbox" id="unlock-all" ${state.unlockAll ? 'checked' : ''}></div></section>
-      ${HAS_WIDGETS ? `<section class="card"><p class="eyebrow">Widget màn hình chính</p><p class="sub">Nhấn giữ vào chỗ trống trên màn hình chính, chọn Widget rồi tìm Tốt. Có 4 mẫu: chuỗi ngày, nhắc học, nước đi hôm nay và nhiệm vụ.</p></section>` : ''}
+      ${HAS_WIDGETS ? `<section class="card"><p class="eyebrow">Widget màn hình chính</p><p class="sub">${PLATFORM === 'ios' ? 'Nhấn giữ vào chỗ trống trên màn hình chính, bấm Sửa rồi Thêm tiện ích, tìm Tốt.' : 'Nhấn giữ vào chỗ trống trên màn hình chính, chọn Widget rồi tìm Tốt.'} Có 4 mẫu: chuỗi ngày, nhắc học, nước đi hôm nay và nhiệm vụ.</p></section>` : ''}
       <section class="card"><p class="eyebrow">Thành tích</p>
         <div class="row"><span class="lbl">Chia sẻ thành tích<small>Sao chép một dòng tóm tắt để gửi bạn bè</small></span><button class="btn alt sm" data-act="share">Sao chép</button></div></section>
     </div>`);
@@ -709,7 +709,8 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
      Widget là native. App chỉ tính sẵn dữ liệu rồi gửi sang qua plugin TotWidgets,
      và nhận lại câu trả lời người dùng đã bấm trên widget câu đố. */
   const NATIVE = !!(window.Capacitor && typeof window.Capacitor.nativePromise === 'function');
-  const HAS_WIDGETS = NATIVE && typeof window.Capacitor.getPlatform === 'function' && window.Capacitor.getPlatform() === 'android'; // iOS chưa có widget
+  const PLATFORM = NATIVE && typeof window.Capacitor.getPlatform === 'function' ? window.Capacitor.getPlatform() : 'web';
+  const HAS_WIDGETS = PLATFORM === 'android' || PLATFORM === 'ios';
   const wcache = {};
   function widgetOpts(date = new Date()) {
     const k = keyOf(date); if (wcache[k]) return wcache[k];
