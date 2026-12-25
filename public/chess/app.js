@@ -765,15 +765,41 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
     try { localStorage.setItem(KEY + '-feed', JSON.stringify(f)); } catch (e) { /* không lưu được thì thôi */ }
     if (!OV && route() === 'news') render();
   }
-  function loadFeed() {
-    try { const c = JSON.parse(localStorage.getItem(KEY + '-feed')); if (okFeed(c)) { FEED = c; feedState = 'ok'; } } catch (e) { /* chưa có bản lưu */ }
+  let feedBusy = false;
+  // manual: người dùng bấm nút hoặc kéo xuống để tải lại, nên báo kết quả bằng toast.
+  function loadFeed(manual) {
+    if (feedBusy) return;
+    try { const c = JSON.parse(localStorage.getItem(KEY + '-feed')); if (okFeed(c) && !(FEED && c.updated < FEED.updated)) { FEED = c; feedState = 'ok'; } } catch (e) { /* chưa có bản lưu */ }
     if (!FEED) feedState = 'loading';
-    const get = u => fetch(u, { cache: 'no-cache' }).then(r => (r.ok ? r.json() : Promise.reject(new Error('http')))).then(takeFeed);
-    // Bản đi kèm app trước, rồi bản mới nhất trên web (chỉ cần cho app Android, vì web đã luôn là bản mới).
-    get('feed.json').catch(() => {}).then(() => (NATIVE ? get(FEED_REMOTE).catch(() => {}) : null)).then(() => {
-      if (!FEED) { feedState = 'error'; if (!OV && route() === 'news') render(); }
+    feedBusy = true;
+    const before = FEED ? FEED.updated : '';
+    let reached = false;
+    const onNews = () => !OV && route() === 'news';
+    if (manual && onNews()) render();
+    const get = u => fetch(u, { cache: 'no-cache' }).then(r => (r.ok ? r.json() : Promise.reject(new Error('http')))).then(f => { if (okFeed(f)) reached = true; takeFeed(f); });
+    // Bản đi kèm app trước, rồi bản mới nhất trên web (cần cho app cài trên máy, vì web đã luôn là bản mới).
+    get('feed.json').catch(() => {}).then(() => (NATIVE ? get(FEED_REMOTE + '?t=' + Date.now()).catch(() => {}) : null)).then(() => {
+      feedBusy = false;
+      if (!FEED) feedState = 'error';
+      if (manual) toast(!reached || navigator.onLine === false ? 'Chưa tải được tin. Kiểm tra kết nối mạng.' : FEED && FEED.updated > before ? 'Đã có tin mới' : 'Bạn đang xem tin mới nhất');
+      if (onNews()) render();
     });
   }
+  /* Kéo từ trên xuống ở tab Tin tức để tải lại. */
+  (function pullToRefresh() {
+    const NEED = 72; let y0 = null, dy = 0, el = null;
+    const show = () => {
+      if (!el) { el = document.createElement('div'); el.className = 'ptr'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
+      const ready = dy >= NEED; el.classList.toggle('ready', ready);
+      el.innerHTML = ic('refresh') + (ready ? 'Thả để tải lại' : 'Kéo để tải lại');
+      el.style.opacity = Math.min(1, dy / NEED); el.style.transform = `translate(-50%,${Math.min(0, dy / 3 - 24)}px)`;
+    };
+    const hide = () => { if (el) { el.style.opacity = 0; el.style.transform = 'translate(-50%,-24px)'; } y0 = null; dy = 0; };
+    document.addEventListener('touchstart', e => { y0 = (!OV && route() === 'news' && !feedBusy && window.scrollY <= 0 && e.touches.length === 1) ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+    document.addEventListener('touchmove', e => { if (y0 === null) return; dy = e.touches[0].clientY - y0; if (dy > 8 && window.scrollY <= 0) show(); else if (el) el.style.opacity = 0; }, { passive: true });
+    document.addEventListener('touchend', () => { const go = y0 !== null && dy >= NEED && window.scrollY <= 0; hide(); if (go) loadFeed(true); }, { passive: true });
+    document.addEventListener('touchcancel', hide, { passive: true });
+  })();
   const ytId = u => { try { const x = new URL(u), id = x.hostname === 'youtu.be' ? x.pathname.slice(1) : x.searchParams.get('v') || ''; return /^[\w-]{11}$/.test(id) ? id : ''; } catch (e) { return ''; } };
   const CAN_EMBED = !window.claude; // trong Claude, CSP chặn iframe và ảnh từ trang ngoài
   // Ảnh từ trang ngoài có thể không tải được: khung .thumb tự chuyển sang nền trơn (xem listener 'error' bên dưới).
@@ -782,7 +808,7 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
   const vidList = () => FEED.videos.filter(v => v && safeUrl(v.url));
   const vidThumb = v => (ytId(v.url) ? `https://i.ytimg.com/vi/${ytId(v.url)}/hqdefault.jpg` : null);
   function vNews() {
-    const top = `<header class="top"><h1 style="font-size:26px">Tin cờ vua</h1></header>`;
+    const top = `<header class="top"><h1 style="font-size:26px">Tin cờ vua</h1><button class="icbtn${feedBusy ? ' spin' : ''}" data-act="feed-reload" aria-label="${feedBusy ? 'Đang tải tin' : 'Tải lại tin'}"${feedBusy ? ' disabled' : ''}>${ic('refresh')}</button></header>`;
     if (!FEED) return top + (feedState === 'error'
       ? `<section class="card"><h2>Chưa tải được tin</h2><p class="sub">Kiểm tra kết nối mạng rồi thử lại.</p><button class="btn alt" style="margin-top:12px" data-act="feed-retry">Thử lại</button></section>`
       : `<section class="card" aria-busy="true"><p class="sub">Đang tải tin.</p></section>`);
@@ -848,7 +874,7 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
       case 'go': location.hash = d.to; break;
       case 'filter': ui.filter = d.f; render(); break;
       case 'settings': openSettings(); break;
-      case 'feed-retry': loadFeed(); render(); break;
+      case 'feed-retry': case 'feed-reload': loadFeed(true); break;
       case 'article': openArticle(+d.i); break;
       case 'video': openVideo(+d.i); break;
       case 'share': share(); break;
