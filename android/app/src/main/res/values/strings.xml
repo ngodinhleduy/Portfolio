@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Tốt</string>
+    <string name="title_activity_main">Tốt</string>
+    <string name="package_name">com.totchess.app</string>
+    <string name="custom_url_scheme">com.totchess.app</string>
+
+    <!-- Widget màn hình chính -->
+    <string name="w_streak">Tốt: Chuỗi ngày</string>
+    <string name="w_remind">Tốt: Nhắc học</string>
+    <string name="w_puzzle">Tốt: Nước đi hôm nay</string>
+    <string name="w_missions">Tốt: Nhiệm vụ</string>
+    <string name="w_streak_desc">Số ngày học liên tiếp và 7 ngày của tuần này.</string>
+    <string name="w_remind_desc">Giờ nhắc học và thời gian còn lại để giữ chuỗi.</string>
+    <string name="w_puzzle_desc">Câu đố mỗi ngày, trả lời ngay trên màn hình chính.</string>
+    <string name="w_missions_desc">Tiến độ 3 nhiệm vụ của hôm nay.</string>
+    <string name="w_streak_title">CHUỖI</string>
+    <string name="w_streak_days">ngày liên tiếp</string>
+    <string name="w_streak_start">bắt đầu hôm nay</string>
+    <string name="w_remind_title">NHẮC HỌC</string>
+    <string name="w_remind_wait">Sẽ nhắc bạn học</string>
+    <string name="w_remind_off">Nhắc học đang tắt</string>
+    <string name="w_remind_done">Xong</string>
+    <string name="w_remind_tomorrow">Hẹn mai lúc %1$s</string>
+    <string name="w_remind_tomorrow_off">Hẹn gặp lại ngày mai</string>
+    <string name="w_remind_hours">Còn %1$d giờ</string>
+    <string name="w_remind_soon">Dưới 1 giờ</string>
+    <string name="w_remind_keep">để giữ chuỗi %1$d ngày</string>
+    <string name="w_remind_begin">để bắt đầu chuỗi</string>
+    <string name="w_puzzle_title">NƯỚC NÀO TIẾP THEO?</string>
+    <string name="w_puzzle_board">Thế cờ hôm nay, chạm để mở app</string>
+    <string name="w_puzzle_empty">Mở Tốt một lần để nạp câu đố</string>
+    <string name="w_puzzle_right">Chính xác. Câu mới vào ngày mai.</string>
+    <string name="w_puzzle_wrong">Chưa đúng. Mở app để tự giải lại.</string>
+    <string name="w_puzzle_hint">Chọn một nước đi</string>
+    <string name="w_missions_title">NHIỆM VỤ HÔM NAY</string>
+    <string name="w_m0">Học 1 bài</string>
+    <string name="w_m1">Giải 3 thế cờ</string>
+    <string name="w_m2">Giải câu đố hôm nay</string>
+</resources>

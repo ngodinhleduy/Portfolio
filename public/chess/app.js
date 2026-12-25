@@ -23,8 +23,8 @@
     try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); state = Object.assign(blank(), o); state.remind = Object.assign(blank().remind, o.remind); state.rec = Object.assign(blank().rec, o.rec); return true; } } catch (e) { /* storage có thể bị chặn */ }
     return false;
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* vẫn chạy trong bộ nhớ */ } }
-  const ui = { filter: 'all', sample: false, level: 2, color: 'w' };
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* vẫn chạy trong bộ nhớ */ } syncNative(); }
+  const ui = { filter: 'all', level: 2, color: 'w' };
 
   const pad = n => String(n).padStart(2, '0');
   const keyOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -68,7 +68,8 @@
   const nextLesson = () => LESSONS.find(l => !state.lessons[l.id]) || null;
   const canOpen = i => state.unlockAll || i === 0 || !!state.lessons[LESSONS[i].id] || !!state.lessons[LESSONS[i - 1].id];
   const rankUnit = () => (nextLesson() || LESSONS[LESSONS.length - 1]).unit;
-  function dailyPuzzle() { const d = new Date(), n = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); return T.puzzles[n % T.puzzles.length]; }
+  const dayNum = d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+  function dailyPuzzle(d = new Date()) { return T.puzzles[dayNum(d) % T.puzzles.length]; }
 
   /* ---------- âm thanh (tổng hợp bằng Web Audio) ---------- */
   let AC = null;
@@ -124,6 +125,33 @@
       ps.forEach(p => { p.vy += 0.42; p.x += p.vx; p.y += p.vy; p.vx *= 0.99; p.r += p.vr; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.globalAlpha = 1 - k * k; x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.66); x.restore(); });
       requestAnimationFrame(f);
     })(t0);
+  }
+  /* Animation nước đi: bàn cờ được vẽ lại ngay ở thế mới, rồi quân vừa đi trượt từ ô cũ về ô mới. */
+  const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let ANIM = null;
+  function queueAnim(m) {
+    if (REDUCED || !m) return;
+    const list = [[m.from, m.to]], rank = m.from[1];
+    if (m.flags.includes('k')) list.push(['h' + rank, 'f' + rank]); // nhập thành: Xe cũng trượt
+    else if (m.flags.includes('q')) list.push(['a' + rank, 'd' + rank]);
+    ANIM = { list, cap: !!m.captured, chk: /[+#]/.test(m.san) };
+  }
+  function runAnim() {
+    const a = ANIM; ANIM = null;
+    const root = a && $('#pl-body .board'); if (!root) return;
+    a.list.forEach(([from, to], i) => {
+      const A = root.querySelector(`[data-sq="${from}"]`), B = root.querySelector(`[data-sq="${to}"]`), pc = B && B.querySelector('.pc');
+      if (!A || !pc || !pc.animate) return;
+      const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();
+      B.style.zIndex = '3';
+      const slide = pc.animate([
+        { transform: `translate(${ra.left - rb.left}px,${ra.top - rb.top}px) scale(1.08)` },
+        { transform: 'translate(0,0) scale(1)' }
+      ], { duration: 210, easing: 'cubic-bezier(.25,.75,.25,1)' });
+      slide.onfinish = slide.oncancel = () => { B.style.zIndex = ''; };
+      if (i === 0 && a.cap) B.animate([{ boxShadow: 'inset 0 0 0 5px rgba(240,112,90,.95)' }, { boxShadow: 'inset 0 0 0 0 rgba(240,112,90,0)' }], { duration: 420, delay: 150, easing: 'ease-out' });
+    });
+    if (a.chk) { const k = root.querySelector('.sq.chk .pc'); if (k && k.animate) k.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }], { duration: 260, delay: 200 }); }
   }
   let toastT = null;
   function toast(msg) {
@@ -195,12 +223,16 @@
 
   /* ---------- overlay chung ---------- */
   let OV = null; // 'learn' | 'sum' | 'replay' | 'game'
-  function openOverlay(kind) { OV = kind; $('#player').hidden = false; document.body.classList.add('lock'); }
-  function closeOverlay() {
+  function openOverlay(kind) {
+    if (!OV) { try { history.pushState({ ov: 1 }, ''); } catch (e) { /* không có history thì bỏ qua */ } } // để nút Back của Android đóng overlay
+    OV = kind; $('#player').hidden = false; document.body.classList.add('lock'); }
+  function closeOverlay(fromPop) {
     if (OV === 'game') leaveGame();
     if (R && R.timer) clearInterval(R.timer);
     OV = null; P = null; S = null; R = null; G = null;
+    body(''); // gỡ nội dung để video đang phát dừng hẳn
     $('#player').hidden = true; document.body.classList.remove('lock'); render();
+    if (fromPop !== true) { try { if (history.state && history.state.ov) history.back(); } catch (e) { /* bỏ qua */ } }
   }
   const head = h => { $('#pl-head').innerHTML = h; };
   const body = h => { $('#pl-body').innerHTML = h; };
@@ -249,7 +281,7 @@
     else if (st.t === 'move' && S.tries > 0 && !S.busy) b = `<button class="btn alt" data-act="hint">Xem gợi ý</button>`;
     const help = !fb && !S.done ? `<p class="help">${st.t === 'move' ? 'Chạm vào quân, rồi chạm vào ô muốn đi.' : st.t === 'targets' ? 'Chạm để chọn ô, chạm lần nữa để bỏ chọn.' : st.t === 'find' ? `Ô ${S.k + 1} trên ${st.seq.length}` : 'Chọn một đáp án.'}</p>` : '';
     foot(fb + help + b);
-    S.shake = false;
+    S.shake = false; runAnim();
   }
   function finishStep(t, d) { S.done = true; S.busy = false; S.fb = { k: 'good', t, d }; sfx('good'); paintStep(); }
   function judge(st, mv) {
@@ -272,7 +304,7 @@
       S.fb = { k: 'bad', t: 'Chưa đúng', d: j.stale ? 'Nước này làm đối phương hết nước đi mà không bị chiếu: ván cờ hòa. Thử nước khác.' : (st.wrong || 'Nước đi hợp lệ, nhưng chưa phải nước cần tìm. Thử lại nhé.') };
       paintStep(); return;
     }
-    const m = g.move(mv); S.last = [m.from, m.to]; S.ply++; S.user++; S.fb = null; moveSound(m, g);
+    const m = g.move(mv); S.last = [m.from, m.to]; S.ply++; S.user++; S.fb = null; moveSound(m, g); queueAnim(m);
     const more = st.mate ? !g.in_checkmate() : S.ply < st.line.length;
     if (!more) { finishStep('Chính xác', st.ok); return; }
     S.busy = true; paintStep();
@@ -280,7 +312,7 @@
     setTimeout(() => {
       if (S !== ref) return;
       const r = st.mate ? g.moves({ verbose: true })[0] : toMv(st.line[S.ply]);
-      const rm = g.move(r); S.last = [rm.from, rm.to]; S.ply++; S.busy = false; moveSound(rm, g);
+      const rm = g.move(r); S.last = [rm.from, rm.to]; S.ply++; S.busy = false; moveSound(rm, g); queueAnim(rm);
       S.fb = { k: 'info', t: `${sideName(rm.color)} đáp ${viSan(rm.san)}`, d: 'Tìm nước tiếp theo.' };
       paintStep();
     }, 700);
@@ -390,12 +422,12 @@
     i = Math.max(0, Math.min(R.mv.length, i)); const g = new Chess(); let m = null;
     for (let k = 0; k < i; k++) m = g.move(R.mv[k]);
     R.g = g; R.i = i; R.last = m ? [m.from, m.to] : null;
-    if (m && !quiet) { if (g.in_checkmate()) sfx('win'); else moveSound(m, g); }
+    if (m && !quiet) { if (g.in_checkmate()) sfx('win'); else moveSound(m, g); queueAnim(m); }
     if (i >= R.mv.length && R.timer) { clearInterval(R.timer); R.timer = null; }
     paintReplay();
   }
   function paintReplay() {
-    const c = R.c, n = R.mv.length, note = c.notes[R.i], marks = {};
+    const c = R.c, n = R.mv.length, note = c.notes[R.i], marks = {}, vid = FEED && FEED.videos.find(v => v && v.classic === c.id && safeUrl(v.url));
     if (R.g.in_check()) { const k = kingSq(R.g); if (k) marks[k] = 'chk'; }
     head(`<div class="pl-title">${esc(c.name)}</div><span id="pl-count">${R.i}/${n}</span>`);
     let list = '';
@@ -405,9 +437,10 @@
       <div class="who"><span><i class="tk w" style="display:inline-block;vertical-align:-2px"></i> <b>${esc(c.white)}</b></span><span>${R.i >= n ? 'Chiếu hết' : sideName(R.g.turn()) + ' đi'}</span></div>
       <div class="say"><small>${R.i ? 'Nước ' + Math.ceil(R.i / 2) : 'Bối cảnh'}</small>${esc(R.i === 0 ? c.blurb : note || 'Bấm Tiếp để xem nước kế.')}</div>
       <div class="moves" id="mvlist">${list}</div>
-      <a class="link" href="https://www.youtube.com/results?search_query=${encodeURIComponent(c.query)}" target="_blank" rel="noopener">Tìm video bình luận ván này trên YouTube ${ic('chev')}</a>`);
+      <a class="link" href="${esc(vid ? safeUrl(vid.url) : 'https://www.youtube.com/results?search_query=' + encodeURIComponent(c.query))}" target="_blank" rel="noopener noreferrer">${vid ? 'Xem video bình luận trên YouTube' : 'Tìm video bình luận ván này trên YouTube'} ${ic('chev')}</a>`);
     foot(`<div class="btns"><button class="btn alt" data-act="prev" ${R.i ? '' : 'disabled'} aria-label="Lùi một nước">${ic('back')}</button><button class="btn alt" data-act="auto">${R.timer ? 'Dừng' : 'Tự chạy'}</button><button class="btn" data-act="fwd" ${R.i >= n ? 'disabled' : ''}>Tiếp ${ic('chev')}</button></div>`);
     const on = $('#mvlist .on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+    runAnim();
   }
   function replayClick(d) {
     if (d.act === 'prev') replayGo(R.i - 1, true);
@@ -462,6 +495,7 @@
       ? `<div class="btns">${G.mode !== 'online' ? `<button class="btn" data-act="rematch">Ván mới</button>` : ''}<button class="btn alt" data-act="close">Thoát</button></div>`
       : `<div class="btns"><button class="btn alt" data-act="undo" ${canUndo ? '' : 'disabled'}>Đi lại</button><button class="btn alt" data-act="resign" ${hist.length ? '' : 'disabled'}>${ic('flag')} ${G.mode === 'local' ? 'Kết thúc' : 'Đầu hàng'}</button></div>`);
     const on = $('#mvlist .on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+    runAnim();
   }
   function endGame(winner, txt) {
     G.over = { winner, txt }; G.think = false;
@@ -482,7 +516,7 @@
   }
   function gameMove(mv, auto) {
     const m = G.g.move(mv); if (!m) return false;
-    G.sel = null; G.dots = []; G.promo = null; G.last = [m.from, m.to]; moveSound(m, G.g); checkOver();
+    G.sel = null; G.dots = []; G.promo = null; G.last = [m.from, m.to]; moveSound(m, G.g); queueAnim(m); checkOver();
     if (G.mode === 'online') publish();
     paintGame();
     if (!G.over && !auto && (G.mode === 'cpu' || G.mode === 'ai')) cpuTurn();
@@ -561,7 +595,7 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
     if (o && !G.over) {
       const theirs = String(o.presence.m || '').split(' ').filter(u => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(u)), mine = uciHist();
       if (theirs.length > mine.length && mine.every((u, i) => u === theirs[i])) {
-        for (const u of theirs.slice(mine.length)) { const m = G.g.move(toMv(u)); if (!m) break; G.last = [m.from, m.to]; moveSound(m, G.g); changed = true; }
+        for (const u of theirs.slice(mine.length)) { const m = G.g.move(toMv(u)); if (!m) break; G.last = [m.from, m.to]; moveSound(m, G.g); queueAnim(m); changed = true; }
         G.sel = null; G.dots = []; checkOver(); publish();
       } else if (mine.length > theirs.length) publish();
       if (o.presence.r && !G.over) { endGame(G.my, 'Đối thủ đầu hàng'); changed = true; }
@@ -578,7 +612,7 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
   const newCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
 
   /* ---------- các màn hình ---------- */
-  const route = () => { const h = location.hash.slice(1); return ['today', 'path', 'practice', 'play', 'widgets'].includes(h) ? h : 'today'; };
+  const route = () => { const h = location.hash.slice(1); return ['today', 'path', 'practice', 'play', 'news'].includes(h) ? h : 'today'; };
   function missionRows(asButton) {
     return missions().map(m => {
       const inner = `<span class="tick">${ic('check')}</span><span><span class="lb">${m.label}</span><span class="bar"><i style="width:${m.cur / m.max * 100}%"></i></span></span><span class="xp">${m.done ? 'Xong' : m.cur + '/' + m.max} · +${m.xp}</span>`;
@@ -594,7 +628,7 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
     const s = streak(), act = active(today()), pz = dailyPuzzle(), d = peek(today()), nx = nextLesson(), rs = remindState(), ms = missions();
     const cap = !s && !act ? ['Chưa có chuỗi nào', 'Xong 1 nhiệm vụ hôm nay để bắt đầu.'] : act ? ['ngày liên tiếp', 'Hôm nay đã giữ chuỗi.'] : ['ngày liên tiếp', `Hôm nay chưa học. Còn ${leftText()}.`];
     return `
-    <header class="top"><div class="brand">${pcs('p')}Tốt</div><div class="chips"><span class="chip fire ${s ? '' : 'off'}" title="Chuỗi ngày">${ic('flame', 'fill')}${s}</span><span class="chip" title="Điểm kinh nghiệm">${ic('bolt', 'fill')}${state.xp} XP</span></div></header>
+    <header class="top"><div class="brand">${pcs('p')}Tốt</div><div class="chips"><span class="chip fire ${s ? '' : 'off'}" title="Chuỗi ngày">${ic('flame', 'fill')}${s}</span><span class="chip" title="Điểm kinh nghiệm">${ic('bolt', 'fill')}${state.xp} XP</span><button class="icbtn" data-act="settings" aria-label="Cài đặt">${ic('gear')}</button></div></header>
     ${rs === 'urgent' ? `<div class="banner" role="status">${ic('bell')}<span>Đã qua giờ nhắc ${esc(state.remind.time)}. Còn ${leftText()} để ${s ? 'giữ chuỗi ' + s + ' ngày' : 'bắt đầu chuỗi'}.</span></div>` : ''}
     <section class="card hero ${act || s ? '' : 'off'}">
       <div><p class="eyebrow">Chuỗi ngày học</p><div class="big">${s}${ic('flame', 'fill')}</div><p class="cap">${cap[0]}</p><p class="sub">${cap[1]}${state.best > s ? ` Kỷ lục ${state.best} ngày.` : ''}</p></div>
@@ -610,25 +644,37 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
       <p class="sub" style="margin-top:10px">Xong 1 nhiệm vụ là giữ được chuỗi. Xong cả 3 nhận thêm 25 XP.</p>
     </section>
     ${nx ? `<section class="card"><button class="next" data-act="lesson" data-id="${nx.id}"><span class="emb">${pcs(nx.unit.piece)}</span><span><span class="eyebrow">Học tiếp · Chặng ${nx.ui + 1}</span><b>${esc(nx.title)}</b><span class="sub">${nx.steps.length} bước · +10 XP</span></span>${ic('chev')}</button></section>`
-      : `<section class="card"><p class="eyebrow">Lộ trình</p><h2>Bạn đã học hết ${LESSONS.length} bài</h2><p class="sub">Giữ phong độ bằng thế cờ mỗi ngày.</p></section>`}
-    <section class="card" id="prefs"><div class="sec-h"><h2>Nhắc học và âm thanh</h2></div>
-      <div class="row"><label for="remind-on">Nhắc mỗi ngày<small>Hiện băng nhắc trong app và trên widget</small></label><input class="sw" type="checkbox" id="remind-on" ${state.remind.on ? 'checked' : ''}></div>
-      <div class="row"><label for="remind-time">Giờ nhắc</label><input type="time" id="remind-time" value="${esc(state.remind.time)}"></div>
-      <div class="row"><label for="sound-on">Âm thanh<small>Tiếng đặt quân, ăn quân, chiếu, thắng thua</small></label><input class="sw" type="checkbox" id="sound-on" ${state.sound ? 'checked' : ''}></div>
-      <div class="row"><span><b style="font-weight:600;font-size:14px">Chia sẻ thành tích</b><small style="display:block;color:var(--mute);font-size:13px">Sao chép một dòng tóm tắt để gửi bạn bè</small></span><button class="btn alt sm" data-act="share">Sao chép</button></div>
-    </section>`;
+      : `<section class="card"><p class="eyebrow">Lộ trình</p><h2>Bạn đã học hết ${LESSONS.length} bài</h2><p class="sub">Giữ phong độ bằng thế cờ mỗi ngày.</p></section>`}`;
+  }
+  function openSettings() {
+    openOverlay('settings');
+    head(`<div class="pl-title">Cài đặt</div>`);
+    body(`<div class="set">
+      <section class="card"><p class="eyebrow">Nhắc học</p>
+        <div class="row"><label for="remind-on">Nhắc mỗi ngày<small>${HAS_WIDGETS ? 'Hiện băng nhắc trong app và trên widget Nhắc học' : 'Hiện băng nhắc trong app khi tới giờ mà chưa học'}</small></label><input class="sw" type="checkbox" id="remind-on" ${state.remind.on ? 'checked' : ''}></div>
+        <div class="row"><label for="remind-time">Giờ nhắc</label><input type="time" id="remind-time" value="${esc(state.remind.time)}"></div></section>
+      <section class="card"><p class="eyebrow">Âm thanh</p>
+        <div class="row"><label for="sound-on">Âm thanh<small>Tiếng đặt quân, ăn quân, chiếu, thắng thua</small></label><input class="sw" type="checkbox" id="sound-on" ${state.sound ? 'checked' : ''}></div></section>
+      <section class="card"><p class="eyebrow">Lộ trình</p>
+        <div class="row"><label for="unlock-all">Mở khóa tất cả bài<small>Để xem thử bài nâng cao, không cần học tuần tự</small></label><input class="sw" type="checkbox" id="unlock-all" ${state.unlockAll ? 'checked' : ''}></div></section>
+      ${HAS_WIDGETS ? `<section class="card"><p class="eyebrow">Widget màn hình chính</p><p class="sub">${PLATFORM === 'ios' ? 'Nhấn giữ vào chỗ trống trên màn hình chính, bấm Sửa rồi Thêm tiện ích, tìm Tốt.' : 'Nhấn giữ vào chỗ trống trên màn hình chính, chọn Widget rồi tìm Tốt.'} Có 4 mẫu: chuỗi ngày, nhắc học, nước đi hôm nay và nhiệm vụ.</p></section>` : ''}
+      <section class="card"><p class="eyebrow">Thành tích</p>
+        <div class="row"><span class="lbl">Chia sẻ thành tích<small>Sao chép một dòng tóm tắt để gửi bạn bè</small></span><button class="btn alt sm" data-act="share">Sao chép</button></div></section>
+    </div>`);
+    foot('');
+    $('#pl-body').scrollTop = 0;
   }
   function vPath() {
     const done = Object.keys(state.lessons).filter(id => lessonIdx(id) >= 0).length, cur = nextLesson(); let n = 0;
     return `<header class="top"><h1 style="font-size:26px">Lộ trình</h1><span class="chip">${pcs(rankUnit().piece)}<span>Cấp ${rankUnit().name}</span></span></header>
-    <section class="card"><div class="sec-h"><h2>Từ Tốt tới Vua</h2><span class="num">${done}/${LESSONS.length} bài</span></div><div class="bar" style="height:8px;margin:0"><i style="width:${done / LESSONS.length * 100}%"></i></div>
-      <div class="row" style="margin-top:10px"><label for="unlock-all">Mở khóa tất cả<small>Để xem thử bài nâng cao, không cần học tuần tự</small></label><input class="sw" type="checkbox" id="unlock-all" ${state.unlockAll ? 'checked' : ''}></div></section>
+    <section class="card"><div class="sec-h"><h2>Từ Tốt tới Vua</h2><span class="num">${done}/${LESSONS.length} bài</span></div><div class="bar" style="height:8px;margin:0"><i style="width:${done / LESSONS.length * 100}%"></i></div></section>
     ${T.units.map((u, ui_) => {
       const dn = u.lessons.filter(l => state.lessons[l.id]).length;
       return `<section class="card unit"><div class="unit-h"><span class="emb">${pcs(u.piece)}</span><div><p class="eyebrow">Chặng ${ui_ + 1} · ${u.name}</p><h2>${esc(u.title)}</h2></div><span class="xp">${dn}/${u.lessons.length}</span></div>
       <ol class="rail">${u.lessons.map(l => { const i = n++, isDone = !!state.lessons[l.id], open = canOpen(i), isCur = cur && cur.id === l.id;
         return `<li><button class="node ${isDone ? 'done' : isCur ? 'cur' : open ? '' : 'lock'}" data-act="lesson" data-id="${l.id}" ${open ? '' : 'aria-disabled="true"'}><span class="nb">${isDone ? ic('check') : open ? i + 1 : ic('lock')}</span><span class="nt">${esc(l.title)}<small>${l.steps.length} bước · ${isDone ? 'Đã học, ôn lại +3 XP' : '+10 XP'}</small></span>${ic('chev')}</button></li>`; }).join('')}</ol></section>`;
-    }).join('')}`;
+    }).join('')}
+    ${(T.sources || []).length ? `<details class="card srcs"><summary>Giáo trình tham khảo</summary><div class="feed">${T.sources.map(x => `<div class="src"><span><b>${esc(x.name)}</b><small>${esc([x.by, x.note].filter(Boolean).join('. '))}</small></span></div>`).join('')}</div></details>` : ''}`;
   }
   function vPractice() {
     const fs = [['all', 'Tất cả'], ['mate', 'Chiếu hết'], ['tactic', 'Chiến thuật'], ['endgame', 'Tàn cuộc']], list = T.puzzles.filter(p => ui.filter === 'all' || p.theme === ui.filter);
@@ -659,69 +705,159 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
       <button class="btn alt" data-act="play-local">Bắt đầu</button></section>`;
   }
 
-  /* ---------- widget ---------- */
-  let wcache = null;
-  function widgetOpts() {
-    const k = today(); if (wcache && wcache.k === k) return wcache;
-    const pz = dailyPuzzle(), g = new Chess(pz.fen), all = g.moves({ verbose: true });
+  /* ---------- widget màn hình chính (Android) ----------
+     Widget là native. App chỉ tính sẵn dữ liệu rồi gửi sang qua plugin TotWidgets,
+     và nhận lại câu trả lời người dùng đã bấm trên widget câu đố. */
+  const NATIVE = !!(window.Capacitor && typeof window.Capacitor.nativePromise === 'function');
+  const PLATFORM = NATIVE && typeof window.Capacitor.getPlatform === 'function' ? window.Capacitor.getPlatform() : 'web';
+  const HAS_WIDGETS = PLATFORM === 'android' || PLATFORM === 'ios';
+  const wcache = {};
+  function widgetOpts(date = new Date()) {
+    const k = keyOf(date); if (wcache[k]) return wcache[k];
+    const pz = dailyPuzzle(date), g = new Chess(pz.fen), all = g.moves({ verbose: true });
     const isSol = m => { if (pz.mate) { g.move(m); const ok = g.in_checkmate() || (pz.mate > 1 && !g.game_over() && allLose(g, pz.mate - 1)); g.undo(); return ok; } return [].concat(pz.line[0]).some(w => w.slice(0, 4) === m.from + m.to); };
     const sols = all.filter(isSol), sol = sols[0], seen = new Set(sols.map(m => m.san));
     const sc = m => (m.san.includes('+') ? 2 : 0) + (m.captured ? 1 : 0);
-    const others = all.filter(m => !seen.has(m.san)).sort((a, b) => sc(b) - sc(a)).slice(0, 2);
-    const n = Math.floor(Date.now() / 864e5) % 3, opts = [sol].concat(others).map(m => ({ san: m.san, u: uciOf(m) }));
-    wcache = { k, pz, correct: uciOf(sol), opts: opts.slice(n).concat(opts.slice(0, n)) };
-    return wcache;
+    const others = all.filter(m => !seen.has(m.san)).sort((x, y) => sc(y) - sc(x)).slice(0, 2);
+    const n = dayNum(date) % 3, opts = [sol].concat(others).map(m => ({ san: m.san, u: uciOf(m) }));
+    return (wcache[k] = { pz, correct: uciOf(sol), opts: opts.slice(n).concat(opts.slice(0, n)) });
   }
-  function widgetAnswer(u) {
+  function widgetAnswer(u) { // câu trả lời bấm trên widget: một lượt mỗi ngày
     const d = day(), w = widgetOpts(); if (d.daily || d.w) return;
     d.w = u;
     if (u === w.correct) {
       const first = !state.puzzles[w.pz.id]; state.puzzles[w.pz.id] = 1; if (!d.pz.includes(w.pz.id)) d.pz.push(w.pz.id); d.daily = true;
-      state.xp += (first ? 5 : 1) + claim(d); state.best = Math.max(state.best, streak()); sfx('good'); confetti(60);
-    } else sfx('bad');
+      state.xp += (first ? 5 : 1) + claim(d); state.best = Math.max(state.best, streak());
+    }
     save(); render();
   }
-  function snap(sample) {
-    const now = new Date(), dow = (now.getDay() + 6) % 7;
-    const week = Array.from({ length: 7 }, (_, i) => (i > dow ? 'fut' : sample ? 'on' : active(keyOf(addDays(now, i - dow))) ? 'on' : i === dow ? 'now' : 'off'));
-    const ms = sample ? [{ label: 'Học 1 bài', cur: 1, max: 1, done: true }, { label: 'Giải 3 thế cờ', cur: 2, max: 3, done: false }, { label: 'Giải câu đố hôm nay', cur: 0, max: 1, done: false }] : missions();
-    return { streak: sample ? 12 : streak(), week, ms, rs: remindState(sample) };
+  function widgetPayload() {
+    const now = new Date(), d = peek(today()), puzzles = {}, act = [];
+    for (let i = 0; i < 7; i++) { const dt = addDays(now, i), w = widgetOpts(dt); puzzles[keyOf(dt)] = { goal: w.pz.goal, fen: w.pz.fen, correct: w.correct, opts: w.opts.map(o => ({ s: viSan(o.san).replace(/[+#]/g, ''), u: o.u })) }; }
+    for (let i = 0; i < 14; i++) { const k = keyOf(addDays(now, -i)); if (active(k)) act.push(k); }
+    return { day: today(), streak: streak(), lastActive: act[0] || '', active: act, missions: missions().map(m => ({ cur: m.cur, max: m.max })),
+      solvedToday: !!d.daily, puzzleCounted: d.pz.includes(dailyPuzzle().id), answered: d.w || '', remind: state.remind, puzzles };
   }
-  function vWidgets() {
-    const sn = snap(ui.sample), w = widgetOpts(), d = peek(today()), now = new Date(), ans = d.daily ? w.correct : d.w, rightAns = d.daily;
-    const rem = sn.rs === 'ok' ? ['Xong', `Hẹn mai lúc ${esc(state.remind.time)}`] : sn.rs === 'urgent' ? [leftText().replace(' giờ ', 'g ').replace(' phút', 'p'), sn.streak ? 'còn lại để giữ chuỗi' : 'còn lại hôm nay'] : [esc(state.remind.time), state.remind.on ? 'Sẽ nhắc bạn học' : 'Nhắc học đang tắt'];
-    return `<header class="top"><h1 style="font-size:26px">Widget</h1></header>
-    <div class="seg" role="group" aria-label="Nguồn dữ liệu"><button class="${ui.sample ? '' : 'on'}" data-act="sample" data-v="0" aria-pressed="${!ui.sample}">Dữ liệu của bạn</button><button class="${ui.sample ? 'on' : ''}" data-act="sample" data-v="1" aria-pressed="${ui.sample}">Dữ liệu mẫu</button></div>
-    <div class="phone"><div class="wall">
-      <div class="sbar"><span>${pad(now.getHours())}:${pad(now.getMinutes())}</span><i></i></div>
-      <div class="wgrid">
-        <div class="wcell s"><button class="wg w-streak" data-act="go" data-to="today" aria-label="Chuỗi ${sn.streak} ngày, mở app"><span class="wt">${ic('flame', 'fill')}Chuỗi</span><span class="n">${sn.streak}</span><span class="u">${sn.streak ? 'ngày liên tiếp' : 'bắt đầu hôm nay'}</span><span class="wk">${sn.week.map(x => `<i class="${x}"></i>`).join('')}</span></button><small>Chuỗi ngày</small></div>
-        <div class="wcell s"><button class="wg w-rem ${sn.rs}" data-act="go" data-to="today" aria-label="Nhắc học, mở app"><span class="wt">${ic('bell')}Nhắc học</span><span class="n">${rem[0]}</span><span class="u">${rem[1]}</span></button><small>Nhắc học</small></div>
-        <div class="wcell m"><div class="wg w-pz"><button data-act="daily" aria-label="Mở câu đố hôm nay trong app">${staticBoard(w.pz.fen, 'Thế cờ hôm nay')}</button>
-          <div><span class="wt">Nước nào tiếp theo?</span><p class="q">${esc(w.pz.goal)}</p>
-          <div class="wopts">${w.opts.map(o => `<button class="wopt ${ans ? (o.u === w.correct ? 'right' : o.u === ans ? 'wrong' : 'idle') : ''}" data-act="wopt" data-u="${o.u}" ${ans ? 'disabled' : ''}>${esc(viSan(o.san))}</button>`).join('')}</div>
-          <p class="res" role="status">${ans ? (rightAns ? 'Chính xác. Câu mới vào ngày mai.' : 'Chưa đúng. Mở app để tự giải lại.') : ''}</p></div></div><small>Nước đi hôm nay</small></div>
-        <div class="wcell m"><button class="wg w-ms" data-act="go" data-to="today" aria-label="Nhiệm vụ hôm nay, mở app"><span class="wt"><span>Nhiệm vụ hôm nay</span><b>${sn.ms.filter(m => m.done).length}/3</b></span>${sn.ms.map(m => `<span class="wm ${m.done ? 'on' : ''}"><span>${m.label}<span class="bar"><i style="width:${m.cur / m.max * 100}%"></i></span></span><span>${m.cur}/${m.max}</span></span>`).join('')}</button><small>Nhiệm vụ</small></div>
-      </div>
-      <div class="dock"><span class="appicon" aria-label="Biểu tượng app Tốt">${pcs('p')}</span></div>
-    </div></div>
-    ${ui.sample ? `<p class="note">Đang xem với dữ liệu mẫu: chuỗi 12 ngày, đã xong 1 trên 3 nhiệm vụ. Widget câu đố vẫn dùng câu đố thật của hôm nay.</p>` : ''}
-    <section class="card"><div class="sec-h"><h2>Thông số widget</h2></div>
-      <dl class="spec">
-        <div><dt>Chuỗi ngày</dt><dd><b>Nhỏ 2×2.</b> Số ngày và 7 chấm của tuần. Cập nhật khi xong nhiệm vụ đầu tiên và lúc 0:00. Chạm để mở Hôm nay.</dd></div>
-        <div><dt>Nhắc học</dt><dd><b>Nhỏ 2×2.</b> Ba trạng thái: chờ giờ nhắc, quá giờ (đếm ngược tới nửa đêm, viền đồng thau), đã xong. Cập nhật mỗi phút khi quá giờ.</dd></div>
-        <div><dt>Nước đi hôm nay</dt><dd><b>Vừa 4×2.</b> Trả lời ngay trên widget, một lượt mỗi ngày. Đúng thì tính nhiệm vụ và giữ chuỗi. Sai thì hiện đáp án và mời mở app. Chạm bàn cờ để giải đầy đủ.</dd></div>
-        <div><dt>Nhiệm vụ</dt><dd><b>Vừa 4×2.</b> Tiến độ 3 nhiệm vụ trong ngày. Cập nhật sau mỗi bài học hoặc thế cờ.</dd></div>
-      </dl>
-      <p class="note" style="margin-top:8px">Đây là bản mô phỏng chạy thật trong web. Để ghim lên màn hình chính của điện thoại cần bản native: WidgetKit với App Intents trên iOS, Glance trên Android.</p></section>`;
+  let syncT = null;
+  function syncNative() {
+    if (!HAS_WIDGETS) return; clearTimeout(syncT);
+    syncT = setTimeout(() => { try { window.Capacitor.nativePromise('TotWidgets', 'sync', { data: JSON.stringify(widgetPayload()) }).catch(() => {}); } catch (e) { /* bản cũ chưa có plugin */ } }, 200);
   }
+  function pullNative() {
+    if (!HAS_WIDGETS) return;
+    try {
+      window.Capacitor.nativePromise('TotWidgets', 'pull', {}).then(r => {
+        const u = r && r.answers && r.answers[today()], d = day();
+        if (typeof u === 'string' && !d.daily && !d.w) widgetAnswer(u); else syncNative();
+      }).catch(() => {});
+    } catch (e) { /* bản cũ chưa có plugin */ }
+  }
+
+  /* ---------- tin tức: đọc feed.json do AI cập nhật ---------- */
+  const FEED_REMOTE = 'https://ngodinhleduy.github.io/Portfolio/chess/feed.json';
+  let FEED = null, feedState = 'loading';
+  const okFeed = f => !!f && typeof f.updated === 'string' && Array.isArray(f.news) && Array.isArray(f.videos);
+  const safeUrl = u => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : null; } catch (e) { return null; } };
+  const viDate = s => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split('-').reverse().join('/') : '');
+  function takeFeed(f) {
+    if (!okFeed(f) || (FEED && f.updated < FEED.updated)) return;
+    FEED = f; feedState = 'ok';
+    try { localStorage.setItem(KEY + '-feed', JSON.stringify(f)); } catch (e) { /* không lưu được thì thôi */ }
+    if (!OV && route() === 'news') render();
+  }
+  let feedBusy = false;
+  // manual: người dùng bấm nút hoặc kéo xuống để tải lại, nên báo kết quả bằng toast.
+  function loadFeed(manual) {
+    if (feedBusy) return;
+    try { const c = JSON.parse(localStorage.getItem(KEY + '-feed')); if (okFeed(c) && !(FEED && c.updated < FEED.updated)) { FEED = c; feedState = 'ok'; } } catch (e) { /* chưa có bản lưu */ }
+    if (!FEED) feedState = 'loading';
+    feedBusy = true;
+    const before = FEED ? FEED.updated : '';
+    let reached = false;
+    const onNews = () => !OV && route() === 'news';
+    if (manual && onNews()) render();
+    const get = u => fetch(u, { cache: 'no-cache' }).then(r => (r.ok ? r.json() : Promise.reject(new Error('http')))).then(f => { if (okFeed(f)) reached = true; takeFeed(f); });
+    // Bản đi kèm app trước, rồi bản mới nhất trên web (cần cho app cài trên máy, vì web đã luôn là bản mới).
+    get('feed.json').catch(() => {}).then(() => (NATIVE ? get(FEED_REMOTE + '?t=' + Date.now()).catch(() => {}) : null)).then(() => {
+      feedBusy = false;
+      if (!FEED) feedState = 'error';
+      if (manual) toast(!reached || navigator.onLine === false ? 'Chưa tải được tin. Kiểm tra kết nối mạng.' : FEED && FEED.updated > before ? 'Đã có tin mới' : 'Bạn đang xem tin mới nhất');
+      if (onNews()) render();
+    });
+  }
+  /* Kéo từ trên xuống ở tab Tin tức để tải lại. */
+  (function pullToRefresh() {
+    const NEED = 72; let y0 = null, dy = 0, el = null;
+    const show = () => {
+      if (!el) { el = document.createElement('div'); el.className = 'ptr'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
+      const ready = dy >= NEED; el.classList.toggle('ready', ready);
+      el.innerHTML = ic('refresh') + (ready ? 'Thả để tải lại' : 'Kéo để tải lại');
+      el.style.opacity = Math.min(1, dy / NEED); el.style.transform = `translate(-50%,${Math.min(0, dy / 3 - 24)}px)`;
+    };
+    const hide = () => { if (el) { el.style.opacity = 0; el.style.transform = 'translate(-50%,-24px)'; } y0 = null; dy = 0; };
+    document.addEventListener('touchstart', e => { y0 = (!OV && route() === 'news' && !feedBusy && window.scrollY <= 0 && e.touches.length === 1) ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+    document.addEventListener('touchmove', e => { if (y0 === null) return; dy = e.touches[0].clientY - y0; if (dy > 8 && window.scrollY <= 0) show(); else if (el) el.style.opacity = 0; }, { passive: true });
+    document.addEventListener('touchend', () => { const go = y0 !== null && dy >= NEED && window.scrollY <= 0; hide(); if (go) loadFeed(true); }, { passive: true });
+    document.addEventListener('touchcancel', hide, { passive: true });
+  })();
+  const ytId = u => { try { const x = new URL(u), id = x.hostname === 'youtu.be' ? x.pathname.slice(1) : x.searchParams.get('v') || ''; return /^[\w-]{11}$/.test(id) ? id : ''; } catch (e) { return ''; } };
+  const CAN_EMBED = !window.claude; // trong Claude, CSP chặn iframe và ảnh từ trang ngoài
+  // Ảnh từ trang ngoài có thể không tải được: khung .thumb tự chuyển sang nền trơn (xem listener 'error' bên dưới).
+  const thumb = (url, cls, inner = '') => `<span class="thumb ${cls}${url ? '' : ' noimg'}">${url ? `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${inner}</span>`;
+  const newsList = () => FEED.news.filter(n => n && safeUrl(n.url)).sort((x, y) => String(y.date).localeCompare(String(x.date)));
+  const vidList = () => FEED.videos.filter(v => v && safeUrl(v.url));
+  const vidThumb = v => (ytId(v.url) ? `https://i.ytimg.com/vi/${ytId(v.url)}/hqdefault.jpg` : null);
+  function vNews() {
+    const top = `<header class="top"><h1 style="font-size:26px">Tin cờ vua</h1><button class="icbtn${feedBusy ? ' spin' : ''}" data-act="feed-reload" aria-label="${feedBusy ? 'Đang tải tin' : 'Tải lại tin'}"${feedBusy ? ' disabled' : ''}>${ic('refresh')}</button></header>`;
+    if (!FEED) return top + (feedState === 'error'
+      ? `<section class="card"><h2>Chưa tải được tin</h2><p class="sub">Kiểm tra kết nối mạng rồi thử lại.</p><button class="btn alt" style="margin-top:12px" data-act="feed-retry">Thử lại</button></section>`
+      : `<section class="card" aria-busy="true"><p class="sub">Đang tải tin.</p></section>`);
+    const news = newsList(), vids = vidList(), srcs = (FEED.sources || []).filter(x => x && safeUrl(x.url));
+    return `${top}
+    <p class="note">Cập nhật ${esc(viDate(FEED.updated))}. Tin do AI tổng hợp và tóm tắt từ nguồn công khai.</p>
+    <section class="card"><div class="sec-h"><h2>Tin mới</h2><span class="num">${news.length}</span></div>
+      ${news.length ? `<div class="feed">${news.map((n, i) => `<button class="news" data-act="article" data-i="${i}"><span class="nx"><span class="eyebrow">${esc(n.source || '')}${viDate(n.date) ? ' · ' + viDate(n.date) : ''}</span><b>${esc(n.title)}</b>${n.summary ? `<small>${esc(n.summary)}</small>` : ''}</span>${safeUrl(n.image) ? thumb(safeUrl(n.image), 'sm') : ''}</button>`).join('')}</div>` : `<p class="sub">Chưa có tin mới.</p>`}
+    </section>
+    <section class="card"><div class="sec-h"><h2>Video kinh điển</h2><span class="num">${vids.length}</span></div>
+      ${vids.length ? `<div class="feed vids">${vids.map((v, i) => `<button class="vid" data-act="video" data-i="${i}">${thumb(vidThumb(v), 'wide', `<span class="vplay">${ic('video')}</span>`)}<b>${esc(v.title)}</b>${v.note ? `<small>${esc(v.note)}</small>` : ''}</button>`).join('')}</div>` : `<p class="sub">Chưa có video.</p>`}
+    </section>
+    ${srcs.length ? `<section class="card"><div class="sec-h"><h2>Nguồn theo dõi</h2></div><div class="feed">${srcs.map(x => `<a class="src" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer"><span><b>${esc(x.name)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${ic('chev')}</a>`).join('')}</div></section>` : ''}`;
+  }
+  function openArticle(i) {
+    const n = FEED && newsList()[i]; if (!n) return;
+    const paras = Array.isArray(n.body) && n.body.length ? n.body : [n.summary].filter(Boolean);
+    openOverlay('article');
+    head(`<div class="pl-title">Tin cờ vua</div>`);
+    body(`<article class="art">${safeUrl(n.image) ? thumb(safeUrl(n.image), 'wide') : ''}
+      <p class="eyebrow">${esc(n.source || '')}${viDate(n.date) ? ' · ' + viDate(n.date) : ''}</p>
+      <h2 class="pl-h">${esc(n.title)}</h2>
+      ${paras.map(t => `<p>${esc(t)}</p>`).join('')}
+      <p class="note">Bản tóm tắt này do AI viết từ bài gốc và có thể thiếu chi tiết. Đọc bài gốc để có thông tin đầy đủ.</p></article>`);
+    foot(`<a class="btn" href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener noreferrer">Đọc bài gốc${n.source ? ' tại ' + esc(n.source) : ''}</a>`);
+    $('#pl-body').scrollTop = 0;
+  }
+  function openVideo(i) {
+    const v = FEED && vidList()[i]; if (!v) return;
+    const id = ytId(v.url), c = T.classics.find(x => x.id === v.classic), embed = CAN_EMBED && id;
+    openOverlay('video');
+    head(`<div class="pl-title">Video kinh điển</div>`);
+    body(`<article class="art">
+      ${embed ? `<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0" title="${esc(v.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`
+        : `<a href="${esc(safeUrl(v.url))}" target="_blank" rel="noopener noreferrer" aria-label="Mở video trên YouTube">${thumb(vidThumb(v), 'wide', `<span class="vplay">${ic('video')}</span>`)}</a>`}
+      <h2 class="pl-h">${esc(v.title)}</h2>
+      ${v.note ? `<p>${esc(v.note)}</p>` : ''}
+      <p class="help">${embed ? 'Nếu khung video báo lỗi thì chủ kênh đã tắt quyền phát ngoài YouTube. Khi đó hãy mở trên YouTube.' : 'Ở đây không phát video trực tiếp được. Bấm vào ảnh để mở trên YouTube.'}</p></article>`);
+    foot(`${c ? `<button class="btn" data-act="classic" data-id="${c.id}">Xem lại từng nước trong app</button>` : ''}<a class="btn alt" href="${esc(safeUrl(v.url))}" target="_blank" rel="noopener noreferrer">Mở trên YouTube</a>`);
+    $('#pl-body').scrollTop = 0;
+  }
+  document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.closest) { const box = t.closest('.thumb'); if (box) box.classList.add('noimg'); } }, true);
 
   function render() {
     if (OV) return;
     const r = route(), ae = document.activeElement;
     if (ae && ae.tagName === 'INPUT' && ae.type !== 'checkbox' && $('#view').contains(ae)) return; // không vẽ lại khi đang gõ
     document.querySelectorAll('.tabs a').forEach(a => { const on = a.dataset.tab === r; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    $('#view').innerHTML = { today: vToday, path: vPath, practice: vPractice, play: vPlay, widgets: vWidgets }[r]();
+    $('#view').innerHTML = { today: vToday, path: vPath, practice: vPractice, play: vPlay, news: vNews }[r]();
   }
 
   /* ---------- sự kiện ---------- */
@@ -737,8 +873,10 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
       case 'practice': location.hash = 'practice'; break;
       case 'go': location.hash = d.to; break;
       case 'filter': ui.filter = d.f; render(); break;
-      case 'sample': ui.sample = d.v === '1'; render(); break;
-      case 'wopt': widgetAnswer(d.u); break;
+      case 'settings': openSettings(); break;
+      case 'feed-retry': case 'feed-reload': loadFeed(true); break;
+      case 'article': openArticle(+d.i); break;
+      case 'video': openVideo(+d.i); break;
       case 'share': share(); break;
       case 'level': ui.level = +d.l; render(); break;
       case 'color': ui.color = d.c; render(); break;
@@ -749,20 +887,21 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
       case 'room-join': goOnline($('#room-code').value, 'b'); break;
     }
   });
-  $('#view').addEventListener('change', e => {
+  document.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'remind-on') state.remind.on = t.checked;
     else if (t.id === 'remind-time' && /^\d\d:\d\d$/.test(t.value)) state.remind.time = t.value;
     else if (t.id === 'sound-on') { state.sound = t.checked; if (t.checked) sfx('good'); }
     else if (t.id === 'unlock-all') state.unlockAll = t.checked;
     else return;
-    save(); setTimeout(render, 0);
+    save(); if (!OV) setTimeout(render, 0);
   });
   $('#player').addEventListener('click', e => {
     const b = e.target.closest('[data-sq],[data-act],[data-opt],[data-promo],[data-ply]'); if (!b || b.disabled) return; const d = b.dataset;
     if (d.act === 'close') { closeOverlay(); return; }
     if (d.act === 'share') { share(); return; }
     if (OV === 'learn') learnClick(d); else if (OV === 'replay') replayClick(d); else if (OV === 'game') gameClick(d); else if (OV === 'sum') sumClick(d);
+    else if (OV === 'video' && d.act === 'classic') openClassic(d.id);
   });
   document.addEventListener('keydown', e => {
     if (!OV) return;
@@ -770,21 +909,23 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
     else if (OV === 'replay' && e.key === 'ArrowRight') replayGo(R.i + 1);
     else if (OV === 'replay' && e.key === 'ArrowLeft') replayGo(R.i - 1, true);
   });
+  window.addEventListener('popstate', () => { if (OV) closeOverlay(true); });
   window.addEventListener('hashchange', () => { if (!OV) { render(); window.scrollTo(0, 0); } });
-  setInterval(() => { if (!OV && (route() === 'today' || route() === 'widgets')) render(); }, 30000);
+  setInterval(() => { if (!OV && route() === 'today') render(); }, 30000);
 
   /* ---------- khởi động ---------- */
   function start(hot) {
     const had = load();
     if (!had && hot && hot.state && typeof hot.state.xp === 'number') state = Object.assign(blank(), hot.state);
-    render();
+    render(); loadFeed(); pullNative();
   }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { pullNative(); if (!OV) render(); } });
   const cl = window.claude;
   if (cl && typeof cl.use === 'function') {
     ['room', 'sample'].forEach(n => Promise.resolve().then(() => cl.use(n)).then(v => { CAP[n] = v || null; }, () => { CAP[n] = null; }).then(() => { if (!OV && route() === 'play') render(); }));
   } else { CAP.room = null; CAP.sample = null; }
-  // Bản chạy độc lập (GitHub Pages): đăng ký service worker để cài được và chạy offline. Trong Claude thì bỏ qua.
-  if (!cl && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  // Bản web độc lập (GitHub Pages): đăng ký service worker để cài được và chạy offline. Trong Claude và trong app Android thì bỏ qua.
+  if (!cl && !window.Capacitor && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
   }
   try { if (cl && cl.hot && cl.hot.snapshot) cl.hot.snapshot(() => ({ state })); } catch (e) { /* không có hot reload */ }

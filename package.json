@@ -9,10 +9,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
+    "@capacitor/ios": "^6.2.4",
     "gsap": "^3.12.5",
     "lenis": "^1.1.18"
   },
   "devDependencies": {
+    "@capacitor/cli": "^6.2.4",
     "playwright-core": "^1.64.1",
     "vite": "^5.4.11"
   }
