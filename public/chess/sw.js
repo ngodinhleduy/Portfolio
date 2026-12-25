@@ -1,7 +1,7 @@
 /* Service worker của Tốt: giữ app chạy được khi mất mạng.
    File của app: ưu tiên mạng, mất mạng thì lấy bản đã lưu (để bản mới luôn tới người dùng).
    Font: ưu tiên bản đã lưu. Tăng VERSION khi muốn xóa cache cũ. */
-const VERSION = 'tot-v4';
+const VERSION = 'tot-v5';
 const SHELL = ['./', 'index.html', 'chess.js', 'content.js', 'app.js', 'manifest.webmanifest', 'fonts/fonts.css', 'feed.json', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 

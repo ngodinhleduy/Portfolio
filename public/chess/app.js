@@ -223,17 +223,58 @@
 
   /* ---------- overlay chung ---------- */
   let OV = null; // 'learn' | 'sum' | 'replay' | 'game'
+  let ovTimer = null, inTimer = null;
+  const pl = () => $('#player');
   function openOverlay(kind) {
     if (!OV) { try { history.pushState({ ov: 1 }, ''); } catch (e) { /* không có history thì bỏ qua */ } } // để nút Back của Android đóng overlay
-    OV = kind; $('#player').hidden = false; document.body.classList.add('lock'); }
-  function closeOverlay(fromPop) {
+    const fresh = !OV || ovTimer, el = pl();
+    if (ovTimer) { clearTimeout(ovTimer); ovTimer = null; }
+    OV = kind; el.hidden = false; el.classList.remove('out', 'snap'); el.style.transform = '';
+    if (fresh) { el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); clearTimeout(inTimer); inTimer = setTimeout(() => el.classList.remove('in'), 520); } // trượt vào từ bên phải; gỡ lớp để các lần vẽ lại sau đó không chạy lại hiệu ứng
+    document.body.classList.add('lock'); }
+  // dragged: đóng bằng cử chỉ vuốt, màn hình đang nằm lệch nên trượt tiếp từ vị trí đó.
+  function closeOverlay(fromPop, dragged) {
     if (OV === 'game') leaveGame();
     if (R && R.timer) clearInterval(R.timer);
     OV = null; P = null; S = null; R = null; G = null;
-    body(''); // gỡ nội dung để video đang phát dừng hẳn
-    $('#player').hidden = true; document.body.classList.remove('lock'); render();
+    const el = pl();
+    document.body.classList.remove('lock'); render(); // trang phía sau hiện ra ngay trong lúc màn hình trượt đi
+    el.classList.remove('in');
+    if (dragged) { el.classList.add('snap'); el.style.transform = 'translate3d(100%,0,0)'; } else el.classList.add('out');
+    clearTimeout(ovTimer);
+    ovTimer = setTimeout(() => {
+      ovTimer = null; body(''); // gỡ nội dung để video đang phát dừng hẳn
+      el.hidden = true; el.classList.remove('out', 'snap'); el.style.transform = '';
+    }, 250);
     if (fromPop !== true) { try { if (history.state && history.state.ov) history.back(); } catch (e) { /* bỏ qua */ } }
   }
+  /* Vuốt sang phải để về trang trước. Bỏ qua khi chạm vào bàn cờ đang chơi, video hoặc vùng cuộn ngang. */
+  (function swipeBack() {
+    const el = pl(); let x0 = 0, y0 = 0, t0 = 0, dx = 0, mode = null; // mode: null chưa rõ, 'x' đang kéo, 'no' bỏ qua
+    el.addEventListener('touchstart', e => {
+      mode = (!OV || ovTimer || e.touches.length !== 1 || e.target.closest('.board:not(.static), .yt, input, .moves')) ? 'no' : null;
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); dx = 0;
+    }, { passive: true });
+    el.addEventListener('touchmove', e => {
+      if (mode === 'no') return;
+      const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+      if (mode === null) {
+        if (Math.abs(mx) < 10 && Math.abs(my) < 10) return;
+        if (mx > 0 && Math.abs(mx) > 1.5 * Math.abs(my)) { mode = 'x'; el.classList.remove('in', 'snap'); } else { mode = 'no'; return; }
+      }
+      dx = Math.max(0, mx); e.preventDefault();
+      el.style.transform = `translate3d(${dx}px,0,0)`;
+    }, { passive: false });
+    const end = () => {
+      if (mode !== 'x') { mode = null; return; }
+      mode = null;
+      const fast = dx / Math.max(1, Date.now() - t0) > 0.5 && dx > 40;
+      if (dx > el.clientWidth * 0.3 || fast) closeOverlay(false, true);
+      else { el.classList.add('snap'); el.style.transform = ''; }
+    };
+    el.addEventListener('touchend', end, { passive: true });
+    el.addEventListener('touchcancel', end, { passive: true });
+  })();
   const head = h => { $('#pl-head').innerHTML = h; };
   const body = h => { $('#pl-body').innerHTML = h; };
   const foot = h => { $('#pl-foot').innerHTML = h; };
@@ -857,8 +898,16 @@ Trả về JSON: {"move":"<nước, viết y như trong danh sách>","say":"<t�
     const r = route(), ae = document.activeElement;
     if (ae && ae.tagName === 'INPUT' && ae.type !== 'checkbox' && $('#view').contains(ae)) return; // không vẽ lại khi đang gõ
     document.querySelectorAll('.tabs a').forEach(a => { const on = a.dataset.tab === r; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    $('#view').innerHTML = { today: vToday, path: vPath, practice: vPractice, play: vPlay, news: vNews }[r]();
+    const view = $('#view');
+    view.innerHTML = { today: vToday, path: vPath, practice: vPractice, play: vPlay, news: vNews }[r]();
+    if (lastRoute !== r) { // đổi tab: nội dung trượt vào theo hướng của tab
+      if (lastRoute) { navAt = Date.now(); view.style.setProperty('--dir', TABS.indexOf(r) < TABS.indexOf(lastRoute) ? -1 : 1); view.classList.remove('nav'); void view.offsetWidth; view.classList.add('nav'); }
+      lastRoute = r;
+    } else if (!navFresh()) view.classList.remove('nav');
   }
+  const TABS = ['today', 'path', 'practice', 'play', 'news'];
+  let lastRoute = null, navAt = 0;
+  const navFresh = () => Date.now() - navAt < 600;
 
   /* ---------- sự kiện ---------- */
   $('#view').addEventListener('click', e => {
